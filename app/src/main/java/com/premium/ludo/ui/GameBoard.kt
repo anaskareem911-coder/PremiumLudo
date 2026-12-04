@@ -39,9 +39,9 @@ private val track = listOf(
 )
 
 private val homeLanes = mapOf(
-    PlayerColor.RED to listOf(7 to 5, 7 to 4, 7 to 3, 7 to 2, 7 to 1),
+    PlayerColor.RED to listOf(7 to 1, 7 to 2, 7 to 3, 7 to 4, 7 to 5),
     PlayerColor.GREEN to listOf(1 to 7, 2 to 7, 3 to 7, 4 to 7, 5 to 7),
-    PlayerColor.YELLOW to listOf(7 to 9, 7 to 10, 7 to 11, 7 to 12, 7 to 13),
+    PlayerColor.YELLOW to listOf(7 to 13, 7 to 12, 7 to 11, 7 to 10, 7 to 9),
     PlayerColor.BLUE to listOf(13 to 7, 12 to 7, 11 to 7, 10 to 7, 9 to 7),
 )
 
@@ -61,7 +61,7 @@ fun GameBoard(
     val legalMoves = LudoRules.legalMoves(state)
     BoxWithConstraints(modifier = modifier) {
         val cellSize = maxWidth / 15
-        Canvas(Modifier.matchParentSize()) {
+        Canvas(modifier = Modifier.matchParentSize()) {
             drawBoard()
         }
 
@@ -69,8 +69,8 @@ fun GameBoard(
             state.tokenPositions[playerIndex].forEachIndexed { tokenIndex, progress ->
                 val coordinate = when {
                     progress == -1 -> homeCells.getValue(player)[tokenIndex]
-                    progress <= 51 -> track[(player.startOffset + progress) % track.size]
-                    progress < LudoRules.FINISHED_POSITION -> homeLanes.getValue(player)[progress - 52]
+                    progress < 51 -> track[(player.startOffset + progress) % track.size]
+                    progress < LudoRules.FINISHED_POSITION -> homeLanes.getValue(player)[progress - 51]
                     else -> 7 to 7
                 }
                 val selectable = playerIndex == state.currentPlayerIndex && tokenIndex in legalMoves
@@ -83,7 +83,7 @@ fun GameBoard(
                         .background(Color(player.argb))
                         .then(
                             if (selectable) Modifier.border(2.dp, Color.White, CircleShape)
-                            else Modifier.border(1.dp, Color.White.copy(alpha = 0.9f), CircleShape),
+                            else Modifier.border(1.dp, Color.White.copy(alpha = 0.4f), CircleShape),
                         )
                         .clickable(
                             enabled = selectable,
@@ -96,7 +96,7 @@ fun GameBoard(
                             role = Role.Button
                         },
                     contentAlignment = Alignment.Center,
-                )
+                ) {}
             }
         }
     }
@@ -106,7 +106,7 @@ private fun DrawScope.drawBoard() {
     val cell = size.width / 15f
     val colors = PlayerColor.entries.associateWith { Color(it.argb) }
     val cellSize = androidx.compose.ui.geometry.Size(cell, cell)
-    drawRect(Color(0xFFF4EEE8))
+    drawRect(Color(0xFFF4EFE6))
 
     drawRect(colors.getValue(PlayerColor.RED).copy(alpha = 0.9f), size = androidx.compose.ui.geometry.Size(cell * 6, cell * 6))
     drawRect(colors.getValue(PlayerColor.GREEN).copy(alpha = 0.9f), topLeft = androidx.compose.ui.geometry.Offset(cell * 9, 0f), size = androidx.compose.ui.geometry.Size(cell * 6, cell * 6))
@@ -128,12 +128,12 @@ private fun DrawScope.drawBoard() {
 
     track.forEachIndexed { index, (x, y) ->
         drawRect(
-            color = if (index in setOf(0, 13, 26, 39)) Color(0xFFFFE8A6) else Color.White,
+            color = if (index in setOf(0, 13, 26, 39)) Color(0xFFFFEBA8) else Color.White,
             topLeft = androidx.compose.ui.geometry.Offset(x * cell, y * cell),
             size = cellSize,
         )
         drawRect(
-            color = Color(0xFFD8D0CA),
+            color = Color(0xFFD0D8CA),
             topLeft = androidx.compose.ui.geometry.Offset(x * cell, y * cell),
             size = cellSize,
             style = Stroke(width = cell * 0.025f),
@@ -148,7 +148,7 @@ private fun DrawScope.drawBoard() {
                 size = cellSize,
             )
             drawRect(
-                Color.White.copy(alpha = 0.7f),
+                Color.White.copy(alpha = 0.65f),
                 topLeft = androidx.compose.ui.geometry.Offset(x * cell, y * cell),
                 size = cellSize,
                 style = Stroke(width = cell * 0.025f),
@@ -156,20 +156,46 @@ private fun DrawScope.drawBoard() {
         }
     }
 
-    val center = androidx.compose.ui.geometry.Offset(7.5f * cell, 7.5f * cell)
-    val triangles = listOf(
-        Triple(PlayerColor.RED, 6f to 6f, 9f to 6f),
-        Triple(PlayerColor.GREEN, 9f to 6f, 9f to 9f),
-        Triple(PlayerColor.YELLOW, 9f to 9f, 6f to 9f),
-        Triple(PlayerColor.BLUE, 6f to 9f, 6f to 6f),
-    )
-    triangles.forEach { (player, first, second) ->
-        val triangle = Path().apply {
-            moveTo(center.x, center.y)
-            lineTo(first.first * cell, first.second * cell)
-            lineTo(second.first * cell, second.second * cell)
+    val centerLeft = cell * 6
+    val centerTop = cell * 6
+    val centerMid = cell * 7.5f
+    val centerRight = cell * 9
+    val centerBottom = cell * 9
+
+    drawPath(
+        Path().apply {
+            moveTo(centerLeft, centerTop)
+            lineTo(centerMid, centerMid)
+            lineTo(centerLeft, centerBottom)
             close()
-        }
-        drawPath(triangle, colors.getValue(player))
-    }
+        },
+        colors.getValue(PlayerColor.RED),
+    )
+    drawPath(
+        Path().apply {
+            moveTo(centerLeft, centerTop)
+            lineTo(centerRight, centerTop)
+            lineTo(centerMid, centerMid)
+            close()
+        },
+        colors.getValue(PlayerColor.GREEN),
+    )
+    drawPath(
+        Path().apply {
+            moveTo(centerRight, centerTop)
+            lineTo(centerRight, centerBottom)
+            lineTo(centerMid, centerMid)
+            close()
+        },
+        colors.getValue(PlayerColor.YELLOW),
+    )
+    drawPath(
+        Path().apply {
+            moveTo(centerLeft, centerBottom)
+            lineTo(centerRight, centerBottom)
+            lineTo(centerMid, centerMid)
+            close()
+        },
+        colors.getValue(PlayerColor.BLUE),
+    )
 }
