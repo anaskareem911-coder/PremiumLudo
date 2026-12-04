@@ -32,6 +32,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.premium.ludo.game.LudoGameState
+import com.premium.ludo.game.LudoRules
+import com.premium.ludo.game.PlayerColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -40,7 +43,7 @@ import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.random.Random
 
-// Board Colors
+// Board Colors synced with PlayerColor
 val BoardRed = Color(0xFFE52521)
 val BoardGreen = Color(0xFF18A83B)
 val BoardYellow = Color(0xFFF5C400)
@@ -123,7 +126,14 @@ private fun playerBoardColor(player: PlayerColor): Color = when (player) {
     PlayerColor.BLUE -> BoardBlue
 }
 
-// 52-step main outer track (0..14 grid)
+private fun colorSlotIndex(player: PlayerColor): Int = when (player) {
+    PlayerColor.RED -> 0
+    PlayerColor.GREEN -> 1
+    PlayerColor.YELLOW -> 2
+    PlayerColor.BLUE -> 3
+}
+
+// 52-step main outer track (0..14 grid, step 0..51)
 private val MAIN_TRACK_COORDS = listOf(
     1 to 6, 2 to 6, 3 to 6, 4 to 6, 5 to 6,
     6 to 5, 6 to 4, 6 to 3, 6 to 2, 6 to 1, 6 to 0,
@@ -139,8 +149,7 @@ private val MAIN_TRACK_COORDS = listOf(
     0 to 7, 0 to 6
 )
 
-private val PLAYER_START_OFFSET = listOf(0, 13, 26, 39)
-
+// 5 home stretch cells (steps 52..56)
 private val HOME_STRETCH_COORDS = listOf(
     listOf(1 to 7, 2 to 7, 3 to 7, 4 to 7, 5 to 7),     // RED
     listOf(7 to 1, 7 to 2, 7 to 3, 7 to 4, 7 to 5),     // GREEN
@@ -148,6 +157,7 @@ private val HOME_STRETCH_COORDS = listOf(
     listOf(7 to 13, 7 to 12, 7 to 11, 7 to 10, 7 to 9)  // BLUE
 )
 
+// Yard base positions (step == -1)
 private val YARD_BASE_COORDS = listOf(
     listOf(1.8f to 1.8f, 3.2f to 1.8f, 1.8f to 3.2f, 3.2f to 3.2f),         // RED
     listOf(10.8f to 1.8f, 12.2f to 1.8f, 10.8f to 3.2f, 12.2f to 3.2f),     // GREEN
@@ -155,7 +165,7 @@ private val YARD_BASE_COORDS = listOf(
     listOf(1.8f to 10.8f, 3.2f to 10.8f, 1.8f to 12.2f, 3.2f to 12.2f)      // BLUE
 )
 
-// Non-overlapping resting spots inside center home triangle (step >= 56)
+// Non-overlapping resting spots inside center home triangle (step == FINISHED_POSITION = 57)
 private val FINISHED_HOME_COORDS = listOf(
     listOf(6.18f to 6.45f, 6.18f to 6.82f, 6.18f to 7.18f, 6.18f to 7.55f), // RED
     listOf(6.45f to 6.18f, 6.82f to 6.18f, 7.18f to 6.18f, 7.55f to 6.18f), // GREEN
@@ -165,19 +175,20 @@ private val FINISHED_HOME_COORDS = listOf(
 
 private val SAFE_TRACK_INDICES = setOf(0, 8, 13, 21, 26, 34, 39, 47)
 
-private fun getTokenGridPosition(pIdx: Int, step: Int, tokenIdx: Int): Pair<Float, Float> {
+private fun getTokenGridPosition(player: PlayerColor, step: Int, tokenIdx: Int): Pair<Float, Float> {
+    val slot = colorSlotIndex(player)
     return when {
-        step < 0 -> YARD_BASE_COORDS[pIdx][tokenIdx]
-        step <= 50 -> {
-            val trackIdx = (PLAYER_START_OFFSET[pIdx] + step) % 52
+        step < 0 -> YARD_BASE_COORDS[slot][tokenIdx]
+        step <= 51 -> {
+            val trackIdx = (player.startOffset + step) % 52
             val (gx, gy) = MAIN_TRACK_COORDS[trackIdx]
             gx.toFloat() to gy.toFloat()
         }
-        step <= 55 -> {
-            val (gx, gy) = HOME_STRETCH_COORDS[pIdx][step - 51]
+        step <= 56 -> {
+            val (gx, gy) = HOME_STRETCH_COORDS[slot][step - 52]
             gx.toFloat() to gy.toFloat()
         }
-        else -> FINISHED_HOME_COORDS[pIdx][tokenIdx]
+        else -> FINISHED_HOME_COORDS[slot][tokenIdx]
     }
 }
 
@@ -209,9 +220,10 @@ fun GameScreen(
 
     // Keep previous rolled face visible until next roll begins
     LaunchedEffect(state.diceValue) {
-        if (state.diceValue != null) {
-            rollingFace = state.diceValue
-            lastRolledFace = state.diceValue
+        val currentDice = state.diceValue
+        if (currentDice != null) {
+            rollingFace = currentDice
+            lastRolledFace = currentDice
         } else if (!isRollingAnim) {
             rollingFace = lastRolledFace
         }
@@ -284,14 +296,15 @@ fun GameScreen(
         if (dice != null && !isTokenAnimating && !isRollingAnim && !isFinished) {
             scope.launch {
                 val pIdx = state.currentPlayerIndex
+                val pColorEnum = state.players[pIdx]
                 val startPos = state.tokenPositions[pIdx][tokenIndex]
-                val pColor = playerBoardColor(activePlayer)
+                val pColor = playerBoardColor(pColorEnum)
 
                 animPlayerIdx = pIdx
                 animTokenIdx = tokenIndex
 
                 if (startPos < 0) {
-                    val (sx, sy) = getTokenGridPosition(pIdx, -1, tokenIndex)
+                    val (sx, sy) = getTokenGridPosition(pColorEnum, -1, tokenIndex)
                     trailPoints.add(TrailPoint(sx, sy, pColor, System.currentTimeMillis()))
                     launch(Dispatchers.Default) { LudoSoundEngine.playTokenStep() }
                     animProgress = 0
@@ -299,9 +312,9 @@ fun GameScreen(
                     delay(110)
                     animHopOffset = 0f
                 } else {
-                    val targetPos = (startPos + dice).coerceAtMost(56)
+                    val targetPos = (startPos + dice).coerceAtMost(LudoRules.FINISHED_POSITION)
                     for (step in (startPos + 1)..targetPos) {
-                        val (prevX, prevY) = getTokenGridPosition(pIdx, step - 1, tokenIndex)
+                        val (prevX, prevY) = getTokenGridPosition(pColorEnum, step - 1, tokenIndex)
                         trailPoints.add(TrailPoint(prevX, prevY, pColor, System.currentTimeMillis()))
                         launch(Dispatchers.Default) { LudoSoundEngine.playTokenStep() }
                         animProgress = step
@@ -381,7 +394,7 @@ fun GameScreen(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "${activePlayer.name}'s Turn",
+                        text = "${activePlayer.label}'s Turn",
                         color = Color.White,
                         fontWeight = FontWeight.Bold,
                         fontSize = 15.sp
@@ -418,9 +431,10 @@ fun GameScreen(
                                 if (state.diceValue == null || isTokenAnimating || isRollingAnim || isBotTurn || isFinished) return@detectTapGestures
                                 val cell = size.width / 15f
                                 val pIdx = state.currentPlayerIndex
+                                val pColorEnum = state.players[pIdx]
                                 for (tIdx in legalMoves) {
                                     val step = state.tokenPositions[pIdx][tIdx]
-                                    val (gx, gy) = getTokenGridPosition(pIdx, step, tIdx)
+                                    val (gx, gy) = getTokenGridPosition(pColorEnum, step, tIdx)
                                     val cx = (gx + 0.5f) * cell
                                     val cy = (gy + 0.5f) * cell
                                     if (hypot(tapOffset.x - cx, tapOffset.y - cy) <= cell * 0.75f) {
@@ -450,14 +464,11 @@ fun GameScreen(
 
                     // Tokens + Rotating Dashed Ring
                     val currentPIdx = state.currentPlayerIndex
-                    for (pIdx in 0 until state.tokenPositions.size) {
-                        val pColor = when (pIdx) {
-                            0 -> BoardRed
-                            1 -> BoardGreen
-                            2 -> BoardYellow
-                            else -> BoardBlue
-                        }
+                    for (pIdx in state.players.indices) {
+                        val pColorEnum = state.players[pIdx]
+                        val pColor = playerBoardColor(pColorEnum)
                         val tokens = state.tokenPositions[pIdx]
+
                         for (tIdx in tokens.indices) {
                             val step = if (animPlayerIdx == pIdx && animTokenIdx == tIdx && animProgress >= 0) {
                                 animProgress
@@ -465,11 +476,11 @@ fun GameScreen(
                                 tokens[tIdx]
                             }
 
-                            val (gx, gy) = getTokenGridPosition(pIdx, step, tIdx)
+                            val (gx, gy) = getTokenGridPosition(pColorEnum, step, tIdx)
                             val hopY = if (animPlayerIdx == pIdx && animTokenIdx == tIdx) animHopOffset else 0f
                             val cx = (gx + 0.5f) * cell
                             val cy = (gy + 0.5f) * cell - hopY
-                            val tokenRadius = if (step >= 56) cell * 0.23f else cell * 0.34f
+                            val tokenRadius = if (step >= LudoRules.FINISHED_POSITION) cell * 0.23f else cell * 0.34f
 
                             // Rotating Dashed Ring (Ghoomti hui chakri)
                             if (!isFinished && pIdx == currentPIdx && state.diceValue != null && legalMoves.contains(tIdx) && !isTokenAnimating) {
@@ -533,7 +544,7 @@ fun GameScreen(
             ) {
                 Column {
                     Text(
-                        text = activePlayer.name,
+                        text = activePlayer.label,
                         color = Color.White,
                         fontWeight = FontWeight.ExtraBold,
                         fontSize = 16.sp
@@ -579,7 +590,8 @@ fun GameScreen(
         }
 
         // GAME OVER / WINNER OVERLAY MODAL
-        if (isFinished && state.winner != null) {
+        val winnerPlayer = state.winner
+        if (isFinished && winnerPlayer != null) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -608,12 +620,12 @@ fun GameScreen(
                         modifier = Modifier
                             .size(44.dp)
                             .clip(CircleShape)
-                            .background(playerBoardColor(state.winner!!))
+                            .background(playerBoardColor(winnerPlayer))
                             .border(2.5.dp, Color.White, CircleShape)
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
-                        text = "${state.winner!!.name} Won the Match!",
+                        text = "${winnerPlayer.label} Won the Match!",
                         color = Color.White,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold
