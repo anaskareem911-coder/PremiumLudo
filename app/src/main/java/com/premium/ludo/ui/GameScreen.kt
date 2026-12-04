@@ -3,6 +3,11 @@ package com.premium.ludo.ui
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -30,8 +35,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,13 +76,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-// Real Synthesized Ludo Sound Engine (No external MP3 files required)
 private object LudoSoundEngine {
     private const val SAMPLE_RATE = 22050
 
     private fun playSamples(samples: ShortArray) {
         runCatching {
-            val bufferSize = samples.size * 2
             val track = AudioTrack.Builder()
                 .setAudioAttributes(
                     AudioAttributes.Builder()
@@ -87,7 +95,7 @@ private object LudoSoundEngine {
                         .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                         .build()
                 )
-                .setBufferSizeInBytes(bufferSize)
+                .setBufferSizeInBytes(samples.size * 2)
                 .setTransferMode(AudioTrack.MODE_STATIC)
                 .build()
             track.write(samples, 0, samples.size)
@@ -95,82 +103,60 @@ private object LudoSoundEngine {
         }
     }
 
-    fun playDiceRoll(rolled: Int) {
-        val durationSec = 0.34
-        val count = (SAMPLE_RATE * durationSec).toInt()
+    fun playDiceTick() {
+        val count = (SAMPLE_RATE * 0.045).toInt()
         val buf = ShortArray(count)
-        val rng = Random(System.nanoTime())
-        val hits = listOf(0.02, 0.09, 0.17, 0.25)
         for (i in 0 until count) {
             val t = i.toDouble() / SAMPLE_RATE
-            var signal = 0.0
-            for (h in hits) {
-                val dt = t - h
-                if (dt >= 0.0 && dt < 0.045) {
-                    val env = exp(-dt * 95.0)
-                    val knock = sin(2.0 * PI * 320.0 * dt) * 0.6 + (rng.nextDouble() * 2.0 - 1.0) * 0.4
-                    signal += knock * env
-                }
-            }
-            // Landing chime
-            if (t >= 0.25) {
-                val dt = t - 0.25
-                val freq = if (rolled == 6) 880.0 else 523.25
-                val env = exp(-dt * 24.0)
-                signal += sin(2.0 * PI * freq * dt) * env * 0.65
-            }
-            buf[i] = (signal.coerceIn(-1.0, 1.0) * 26000).toInt().toShort()
+            val env = exp(-t * 95.0)
+            val s = sin(2.0 * PI * 360.0 * t) * env
+            buf[i] = (s.coerceIn(-1.0, 1.0) * 20000).toInt().toShort()
         }
         playSamples(buf)
     }
 
-    fun playTokenMove() {
-        val durationSec = 0.11
-        val count = (SAMPLE_RATE * durationSec).toInt()
+    fun playStepHop() {
+        val count = (SAMPLE_RATE * 0.09).toInt()
         val buf = ShortArray(count)
         for (i in 0 until count) {
             val t = i.toDouble() / SAMPLE_RATE
-            val freq = 360.0 + (t / durationSec) * 420.0
-            val env = exp(-t * 36.0)
-            val signal = sin(2.0 * PI * freq * t) * env
-            buf[i] = (signal.coerceIn(-1.0, 1.0) * 24000).toInt().toShort()
+            val freq = 420.0 + (t / 0.09) * 340.0
+            val env = exp(-t * 42.0)
+            val s = sin(2.0 * PI * freq * t) * env
+            buf[i] = (s.coerceIn(-1.0, 1.0) * 24000).toInt().toShort()
         }
         playSamples(buf)
     }
 
     fun playCapture() {
-        val durationSec = 0.28
-        val count = (SAMPLE_RATE * durationSec).toInt()
+        val count = (SAMPLE_RATE * 0.28).toInt()
         val buf = ShortArray(count)
         for (i in 0 until count) {
             val t = i.toDouble() / SAMPLE_RATE
-            val freq = 680.0 - (t / durationSec) * 510.0
+            val freq = 700.0 - (t / 0.28) * 520.0
             val env = exp(-t * 10.0)
-            val signal = sin(2.0 * PI * freq * t) * env
-            buf[i] = (signal.coerceIn(-1.0, 1.0) * 26000).toInt().toShort()
+            val s = sin(2.0 * PI * freq * t) * env
+            buf[i] = (s.coerceIn(-1.0, 1.0) * 26000).toInt().toShort()
         }
         playSamples(buf)
     }
 
     fun playSixFanfare() {
-        val durationSec = 0.36
-        val count = (SAMPLE_RATE * durationSec).toInt()
+        val count = (SAMPLE_RATE * 0.34).toInt()
         val buf = ShortArray(count)
         val notes = listOf(523.25, 659.25, 783.99, 1046.5)
         for (i in 0 until count) {
             val t = i.toDouble() / SAMPLE_RATE
-            val idx = ((t / durationSec) * notes.size).toInt().coerceIn(0, notes.lastIndex)
-            val localT = t - idx * (durationSec / notes.size)
+            val idx = ((t / 0.34) * notes.size).toInt().coerceIn(0, notes.lastIndex)
+            val localT = t - idx * (0.34 / notes.size)
             val env = exp(-localT * 18.0)
-            val signal = sin(2.0 * PI * notes[idx] * t) * env
-            buf[i] = (signal.coerceIn(-1.0, 1.0) * 24000).toInt().toShort()
+            val s = sin(2.0 * PI * notes[idx] * t) * env
+            buf[i] = (s.coerceIn(-1.0, 1.0) * 24000).toInt().toShort()
         }
         playSamples(buf)
     }
 }
 
-// Exact clockwise (col, row) coordinates on the 15x15 Ludo board:
-// Index 0 = (1,6) Red start | Index 13 = (8,1) Green start | Index 26 = (13,8) Yellow start | Index 39 = (6,13) Blue start
 private val track = listOf(
     1 to 6, 2 to 6, 3 to 6, 4 to 6, 5 to 6,
     6 to 5, 6 to 4, 6 to 3, 6 to 2, 6 to 1, 6 to 0,
@@ -225,29 +211,89 @@ fun GameScreen(
     val isBotTurn = state.currentPlayerIndex >= state.humanPlayerCount && !isFinished
     val scope = rememberCoroutineScope()
 
-    val triggerDiceSound: (Int) -> Unit = { rolled ->
-        scope.launch(Dispatchers.Default) {
-            LudoSoundEngine.playDiceRoll(rolled)
-            if (rolled == 6) {
-                delay(240)
-                LudoSoundEngine.playSixFanfare()
+    var isRollingAnim by remember { mutableStateOf(false) }
+    var rollingFace by remember { mutableIntStateOf(1) }
+    var diceTilt by remember { mutableFloatStateOf(0f) }
+
+    var animPlayerIdx by remember { mutableIntStateOf(-1) }
+    var animTokenIdx by remember { mutableIntStateOf(-1) }
+    var animProgress by remember { mutableIntStateOf(-1) }
+    var animHopOffset by remember { mutableFloatStateOf(0f) }
+    val isTokenAnimating = animPlayerIdx >= 0
+
+    val pulseTransition = rememberInfiniteTransition(label = "turnPulse")
+    val pulseScale by pulseTransition.animateFloat(
+        initialValue = 1.0f,
+        targetValue = 1.15f,
+        animationSpec = infiniteRepeatable(tween(520), RepeatMode.Reverse),
+        label = "pulseScale"
+    )
+
+    val performAnimatedRoll: () -> Unit = {
+        if (!isRollingAnim && !isTokenAnimating && state.diceValue == null && !isFinished) {
+            scope.launch {
+                isRollingAnim = true
+                val finalRolled = Random.nextInt(1, 7)
+                repeat(7) { step ->
+                    rollingFace = Random.nextInt(1, 7)
+                    diceTilt = if (step % 2 == 0) -14f else 14f
+                    launch(Dispatchers.Default) { LudoSoundEngine.playDiceTick() }
+                    delay(55)
+                }
+                rollingFace = finalRolled
+                diceTilt = 0f
+                isRollingAnim = false
+                if (finalRolled == 6) {
+                    launch(Dispatchers.Default) { LudoSoundEngine.playSixFanfare() }
+                }
+                onRoll(finalRolled)
             }
         }
     }
 
-    val triggerMoveSound: (Int) -> Unit = { tokenIndex ->
-        val beforeHomeCount = state.tokenPositions.flatten().count { it < 0 }
-        scope.launch(Dispatchers.Default) {
-            LudoSoundEngine.playTokenMove()
-        }
-        onMove(tokenIndex)
-        // Check if an opponent token was sent back home
-        val afterState = LudoRules.moveToken(state, tokenIndex)
-        val afterHomeCount = afterState.tokenPositions.flatten().count { it < 0 }
-        if (afterHomeCount > beforeHomeCount) {
-            scope.launch(Dispatchers.Default) {
-                delay(120)
-                LudoSoundEngine.playCapture()
+    val performAnimatedMove: (Int) -> Unit = { tokenIndex ->
+        val dice = state.diceValue
+        if (dice != null && !isTokenAnimating && !isRollingAnim) {
+            scope.launch {
+                val pIdx = state.currentPlayerIndex
+                val startPos = state.tokenPositions[pIdx][tokenIndex]
+                val beforeHomeCount = state.tokenPositions.flatten().count { it < 0 }
+
+                animPlayerIdx = pIdx
+                animTokenIdx = tokenIndex
+
+                if (startPos < 0) {
+                    animProgress = 0
+                    animHopOffset = 10f
+                    launch(Dispatchers.Default) { LudoSoundEngine.playStepHop() }
+                    delay(110)
+                    animHopOffset = 0f
+                    delay(70)
+                } else {
+                    for (step in 1..dice) {
+                        val nextPos = (startPos + step).coerceAtMost(LudoRules.FINISHED_POSITION)
+                        animProgress = nextPos
+                        animHopOffset = 11f
+                        launch(Dispatchers.Default) { LudoSoundEngine.playStepHop() }
+                        delay(95)
+                        animHopOffset = 0f
+                        delay(65)
+                    }
+                }
+
+                val afterState = LudoRules.moveToken(state, tokenIndex)
+                val afterHomeCount = afterState.tokenPositions.flatten().count { it < 0 }
+                if (afterHomeCount > beforeHomeCount) {
+                    launch(Dispatchers.Default) { LudoSoundEngine.playCapture() }
+                } else if (animProgress == LudoRules.FINISHED_POSITION) {
+                    launch(Dispatchers.Default) { LudoSoundEngine.playSixFanfare() }
+                }
+
+                onMove(tokenIndex)
+                animPlayerIdx = -1
+                animTokenIdx = -1
+                animProgress = -1
+                animHopOffset = 0f
             }
         }
     }
@@ -258,24 +304,18 @@ fun GameScreen(
         state.consecutiveSixes,
         state.tokenPositions,
         isFinished,
+        isRollingAnim,
+        isTokenAnimating,
     ) {
-        if (isBotTurn) {
-            delay(650)
+        if (isBotTurn && !isRollingAnim && !isTokenAnimating) {
+            delay(520)
             if (state.diceValue == null) {
-                val rolled = Random.nextInt(1, 7)
-                triggerDiceSound(rolled)
-                onRoll(rolled)
+                performAnimatedRoll()
             } else if (legalMoves.isNotEmpty()) {
-                delay(450)
-                triggerMoveSound(LudoBot.chooseMove(state))
+                delay(360)
+                performAnimatedMove(LudoBot.chooseMove(state))
             }
         }
-    }
-
-    val rollAction = {
-        val rolled = Random.nextInt(1, 7)
-        triggerDiceSound(rolled)
-        onRoll(rolled)
     }
 
     val topRightPlayer = when {
@@ -298,7 +338,6 @@ fun GameScreen(
                 )
             )
     ) {
-        // Ludo King Diagonal Board & Dice Dots Wallpaper
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawLudoKingWallpaper()
         }
@@ -312,7 +351,6 @@ fun GameScreen(
             verticalArrangement = Arrangement.SpaceBetween,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Top Status Bar
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -332,7 +370,7 @@ fun GameScreen(
 
                 OutlinedButton(
                     onClick = {
-                        scope.launch(Dispatchers.Default) { LudoSoundEngine.playTokenMove() }
+                        scope.launch(Dispatchers.Default) { LudoSoundEngine.playStepHop() }
                         onNewGame()
                     },
                     colors = ButtonDefaults.outlinedButtonColors(
@@ -345,7 +383,6 @@ fun GameScreen(
                 }
             }
 
-            // Center Stack: Top Dice Pod + Board + Bottom Dice Pod (Snug like Ludo King)
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -358,28 +395,30 @@ fun GameScreen(
                     if (state.players.size > 2 && state.players.contains(PlayerColor.RED)) {
                         DicePod(
                             playerColor = BoardRed,
-                            diceValue = if (activePlayer == PlayerColor.RED) state.diceValue else null,
+                            diceValue = if (activePlayer == PlayerColor.RED) (if (isRollingAnim) rollingFace else state.diceValue) else null,
+                            diceTilt = if (activePlayer == PlayerColor.RED) diceTilt else 0f,
                             isActive = !isFinished && activePlayer == PlayerColor.RED,
-                            canRoll = !isFinished && !isBotTurn && state.diceValue == null && activePlayer == PlayerColor.RED,
+                            canRoll = !isFinished && !isBotTurn && !isRollingAnim && !isTokenAnimating && state.diceValue == null && activePlayer == PlayerColor.RED,
                             podOnLeft = true,
-                            onClick = rollAction
+                            onClick = performAnimatedRoll
                         )
                     } else {
                         Spacer(Modifier.width(10.dp))
                     }
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (!isFinished && !isBotTurn && state.diceValue == null && activePlayer == topRightPlayer) {
+                        if (!isFinished && !isBotTurn && !isRollingAnim && state.diceValue == null && activePlayer == topRightPlayer) {
                             TurnArrow(pointLeft = false)
                             Spacer(Modifier.width(8.dp))
                         }
                         DicePod(
                             playerColor = playerBoardColor(topRightPlayer),
-                            diceValue = if (activePlayer == topRightPlayer) state.diceValue else null,
+                            diceValue = if (activePlayer == topRightPlayer) (if (isRollingAnim) rollingFace else state.diceValue) else null,
+                            diceTilt = if (activePlayer == topRightPlayer) diceTilt else 0f,
                             isActive = !isFinished && activePlayer == topRightPlayer,
-                            canRoll = !isFinished && !isBotTurn && state.diceValue == null && activePlayer == topRightPlayer,
+                            canRoll = !isFinished && !isBotTurn && !isRollingAnim && !isTokenAnimating && state.diceValue == null && activePlayer == topRightPlayer,
                             podOnLeft = false,
-                            onClick = rollAction
+                            onClick = performAnimatedRoll
                         )
                     }
                 }
@@ -388,7 +427,12 @@ fun GameScreen(
 
                 ClassicLudoBoard(
                     state = state,
-                    onMove = { tokenIndex -> triggerMoveSound(tokenIndex) },
+                    animPlayerIdx = animPlayerIdx,
+                    animTokenIdx = animTokenIdx,
+                    animProgress = animProgress,
+                    animHopOffset = animHopOffset,
+                    pulseScale = pulseScale,
+                    onMove = { tokenIndex -> performAnimatedMove(tokenIndex) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
@@ -405,13 +449,14 @@ fun GameScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         DicePod(
                             playerColor = playerBoardColor(bottomLeftPlayer),
-                            diceValue = if (activePlayer == bottomLeftPlayer) state.diceValue else null,
+                            diceValue = if (activePlayer == bottomLeftPlayer) (if (isRollingAnim) rollingFace else state.diceValue) else null,
+                            diceTilt = if (activePlayer == bottomLeftPlayer) diceTilt else 0f,
                             isActive = !isFinished && activePlayer == bottomLeftPlayer,
-                            canRoll = !isFinished && !isBotTurn && state.diceValue == null && activePlayer == bottomLeftPlayer,
+                            canRoll = !isFinished && !isBotTurn && !isRollingAnim && !isTokenAnimating && state.diceValue == null && activePlayer == bottomLeftPlayer,
                             podOnLeft = true,
-                            onClick = rollAction
+                            onClick = performAnimatedRoll
                         )
-                        if (!isFinished && !isBotTurn && state.diceValue == null && activePlayer == bottomLeftPlayer) {
+                        if (!isFinished && !isBotTurn && !isRollingAnim && state.diceValue == null && activePlayer == bottomLeftPlayer) {
                             Spacer(Modifier.width(8.dp))
                             TurnArrow(pointLeft = true)
                         }
@@ -420,11 +465,12 @@ fun GameScreen(
                     if (state.players.size > 2 && state.players.contains(PlayerColor.YELLOW)) {
                         DicePod(
                             playerColor = BoardYellow,
-                            diceValue = if (activePlayer == PlayerColor.YELLOW) state.diceValue else null,
+                            diceValue = if (activePlayer == PlayerColor.YELLOW) (if (isRollingAnim) rollingFace else state.diceValue) else null,
+                            diceTilt = if (activePlayer == PlayerColor.YELLOW) diceTilt else 0f,
                             isActive = !isFinished && activePlayer == PlayerColor.YELLOW,
-                            canRoll = !isFinished && !isBotTurn && state.diceValue == null && activePlayer == PlayerColor.YELLOW,
+                            canRoll = !isFinished && !isBotTurn && !isRollingAnim && !isTokenAnimating && state.diceValue == null && activePlayer == PlayerColor.YELLOW,
                             podOnLeft = false,
-                            onClick = rollAction
+                            onClick = performAnimatedRoll
                         )
                     } else {
                         Spacer(Modifier.width(10.dp))
@@ -436,7 +482,6 @@ fun GameScreen(
         }
     }
 }
-
 private fun DrawScope.drawLudoKingWallpaper() {
     val tile = size.width / 2.6f
     rotate(degrees = -28f, pivot = center) {
@@ -460,7 +505,6 @@ private fun DrawScope.drawLudoKingWallpaper() {
                     size = Size(tile * 0.94f, tile * 0.94f),
                     style = Stroke(width = 3f)
                 )
-                // Decorative 4-dot mini dice pattern inside wallpaper tiles
                 val dotR = tile * 0.055f
                 val pad = tile * 0.25f
                 val far = tile * 0.69f
@@ -477,10 +521,16 @@ private fun DrawScope.drawLudoKingWallpaper() {
 @Composable
 private fun ClassicLudoBoard(
     state: LudoGameState,
+    animPlayerIdx: Int,
+    animTokenIdx: Int,
+    animProgress: Int,
+    animHopOffset: Float,
+    pulseScale: Float,
     onMove: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val legalMoves = LudoRules.legalMoves(state)
+    val isAnyAnimating = animPlayerIdx >= 0
     BoxWithConstraints(
         modifier = modifier.border(2.dp, Color(0xFF0D3B66))
     ) {
@@ -516,25 +566,29 @@ private fun ClassicLudoBoard(
         state.players.forEachIndexed { playerIndex, player ->
             val positions = state.tokenPositions.getOrNull(playerIndex) ?: List(4) { -1 }
             val tokenColor = playerBoardColor(player)
-            positions.forEachIndexed { tokenIndex, progress ->
+            positions.forEachIndexed { tokenIndex, storedProgress ->
+                val isThisTokenAnimating = playerIndex == animPlayerIdx && tokenIndex == animTokenIdx
+                val progress = if (isThisTokenAnimating) animProgress else storedProgress
+                val hopY = if (isThisTokenAnimating) animHopOffset.dp else 0.dp
+
                 val coordinate = when {
                     progress < 0 -> homeCells.getValue(player)[tokenIndex]
                     progress < 51 -> track[(player.startOffset + progress) % track.size]
                     progress < LudoRules.FINISHED_POSITION -> homeLanes.getValue(player)[progress - 51]
                     else -> 7 to 7
                 }
-                val selectable = playerIndex == state.currentPlayerIndex && tokenIndex in legalMoves
-                val stackShift = if (progress >= 0) (tokenIndex * 1.8f).dp else 0.dp
-                // Larger, fuller Ludo King-sized 3D pins
-                val pinWidth = cellSize * 1.18f
-                val pinHeight = cellSize * 1.56f
+                val selectable = !isAnyAnimating && playerIndex == state.currentPlayerIndex && tokenIndex in legalMoves
+                val stackShift = if (progress >= 0 && !isThisTokenAnimating) (tokenIndex * 1.8f).dp else 0.dp
+                val scale = if (selectable) pulseScale else if (isThisTokenAnimating) 1.18f else 1.0f
+                val pinWidth = cellSize * 1.18f * scale
+                val pinHeight = cellSize * 1.56f * scale
 
                 Box(
                     modifier = Modifier
-                        .zIndex(if (selectable) 3f else 1f)
+                        .zIndex(if (isThisTokenAnimating) 5f else if (selectable) 3f else 1f)
                         .offset(
                             x = (cellSize * coordinate.first.toFloat()) + (cellSize - pinWidth) / 2f + stackShift,
-                            y = (cellSize * coordinate.second.toFloat()) - (pinHeight - cellSize) * 0.72f + stackShift,
+                            y = (cellSize * coordinate.second.toFloat()) - (pinHeight - cellSize) * 0.72f + stackShift - hopY,
                         )
                         .size(width = pinWidth, height = pinHeight)
                         .clickable(
@@ -550,7 +604,7 @@ private fun ClassicLudoBoard(
                     contentAlignment = Alignment.Center,
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize()) {
-                        drawPinToken(color = tokenColor, highlighted = selectable)
+                        drawPinToken(color = tokenColor, highlighted = selectable || isThisTokenAnimating)
                     }
                 }
             }
@@ -566,14 +620,12 @@ private fun DrawScope.drawPinToken(color: Color, highlighted: Boolean) {
     val headCy = headRadius + h * 0.04f
     val tipY = h * 0.94f
 
-    // Ground shadow
     drawOval(
         color = Color.Black.copy(alpha = 0.38f),
         topLeft = Offset(cx - headRadius * 0.72f, tipY - h * 0.09f),
         size = Size(headRadius * 1.44f, h * 0.14f)
     )
 
-    // Active turn glow ring
     if (highlighted) {
         drawCircle(
             color = Color(0xFFFFEA00),
@@ -582,7 +634,6 @@ private fun DrawScope.drawPinToken(color: Color, highlighted: Boolean) {
         )
     }
 
-    // White glossy teardrop pin body
     val pinPath = Path().apply {
         moveTo(cx, tipY)
         cubicTo(
@@ -600,7 +651,6 @@ private fun DrawScope.drawPinToken(color: Color, highlighted: Boolean) {
     drawPath(pinPath, Color(0xFFF8FAFC))
     drawPath(pinPath, Color(0xFF1E293B), style = Stroke(width = w * 0.055f))
 
-    // Colored center gem
     drawCircle(
         color = color,
         radius = headRadius * 0.66f,
@@ -612,7 +662,6 @@ private fun DrawScope.drawPinToken(color: Color, highlighted: Boolean) {
         center = Offset(cx, headCy),
         style = Stroke(width = w * 0.045f)
     )
-    // Specular shine highlight
     drawCircle(
         color = Color.White.copy(alpha = 0.62f),
         radius = headRadius * 0.20f,
@@ -626,13 +675,11 @@ private fun DrawScope.drawClassicLudoBoard() {
 
     drawRect(Color.White)
 
-    // 4 Corner Yards
     drawRect(BoardRed, topLeft = Offset(0f, 0f), size = Size(cell * 6, cell * 6))
     drawRect(BoardGreen, topLeft = Offset(cell * 9, 0f), size = Size(cell * 6, cell * 6))
     drawRect(BoardBlue, topLeft = Offset(0f, cell * 9), size = Size(cell * 6, cell * 6))
     drawRect(BoardYellow, topLeft = Offset(cell * 9, cell * 9), size = Size(cell * 6, cell * 6))
 
-    // White Inner Boxes
     val yardInnerOffset = cell * 1.05f
     val yardInnerSize = Size(cell * 3.9f, cell * 3.9f)
     drawRect(Color.White, topLeft = Offset(yardInnerOffset, yardInnerOffset), size = yardInnerSize)
@@ -640,7 +687,6 @@ private fun DrawScope.drawClassicLudoBoard() {
     drawRect(Color.White, topLeft = Offset(yardInnerOffset, cell * 9 + yardInnerOffset), size = yardInnerSize)
     drawRect(Color.White, topLeft = Offset(cell * 9 + yardInnerOffset, cell * 9 + yardInnerOffset), size = yardInnerSize)
 
-    // Home Circles
     homeCells.forEach { (playerColor, cells) ->
         val c = playerBoardColor(playerColor)
         cells.forEach { (x, y) ->
@@ -650,7 +696,6 @@ private fun DrawScope.drawClassicLudoBoard() {
         }
     }
 
-    // Track Cells + Colored Start Squares
     val startCellColors = mapOf(
         0 to BoardRed,
         13 to BoardGreen,
@@ -663,7 +708,6 @@ private fun DrawScope.drawClassicLudoBoard() {
         drawRect(color = Color(0xFF94A3B8), topLeft = Offset(x * cell, y * cell), size = cellSize, style = Stroke(width = cell * 0.03f))
     }
 
-    // Home Lanes (Matching each corner's color)
     homeLanes.forEach { (playerColor, cells) ->
         val c = playerBoardColor(playerColor)
         cells.forEach { (x, y) ->
@@ -672,7 +716,6 @@ private fun DrawScope.drawClassicLudoBoard() {
         }
     }
 
-    // 4 Safe Star Squares
     val starCells = listOf(8, 21, 34, 47).map { track[it] }
     starCells.forEach { (x, y) ->
         drawStar(
@@ -683,13 +726,11 @@ private fun DrawScope.drawClassicLudoBoard() {
         )
     }
 
-    // 4 Home Entry Arrows
     drawEntryArrow(Offset(0.5f * cell, 7.5f * cell), cell * 0.28f, BoardRed, 0f)
     drawEntryArrow(Offset(7.5f * cell, 0.5f * cell), cell * 0.28f, BoardGreen, 90f)
     drawEntryArrow(Offset(14.5f * cell, 7.5f * cell), cell * 0.28f, BoardYellow, 180f)
     drawEntryArrow(Offset(7.5f * cell, 14.5f * cell), cell * 0.28f, BoardBlue, 270f)
 
-    // Center 4-Triangle Crown
     val cLeft = cell * 6
     val cTop = cell * 6
     val cMid = cell * 7.5f
@@ -738,6 +779,7 @@ private fun DrawScope.drawEntryArrow(center: Offset, radius: Float, color: Color
 private fun DicePod(
     playerColor: Color,
     diceValue: Int?,
+    diceTilt: Float,
     isActive: Boolean,
     canRoll: Boolean,
     podOnLeft: Boolean,
@@ -760,6 +802,7 @@ private fun DicePod(
         Box(
             modifier = Modifier
                 .size(56.dp)
+                .rotate(diceTilt)
                 .clip(RoundedCornerShape(8.dp))
                 .background(
                     Brush.verticalGradient(
