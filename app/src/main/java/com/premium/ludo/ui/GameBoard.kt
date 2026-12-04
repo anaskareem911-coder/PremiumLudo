@@ -1,4 +1,4 @@
-package com.premium.ludo.ui
+m.premium.ludo.ui
 
 import android.media.AudioManager
 import android.media.ToneGenerator
@@ -71,5 +71,4 @@ private val track = listOf(
 )
 
 private val homeLanes = mapOf(
-    PlayerColor.RED to listOf(7 to 1, 7 to 2, 7
-                              
+    PlayerColor.RED to listOf
