@@ -22,23 +22,20 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Install Android 35 SDK platform
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
 
       - name: Run unit tests and build APKs/AAB
-        run: gradle :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:bundleRelease
+        run: gradle :app:testDebugUnitTest :app:assembleDebug :app:bundleRelease
 
-      - name: Upload debug/release APKs and release AAB
+      - name: Upload debug APK and release AAB
         uses: actions/upload-artifact@v4
         with:
           name: premium-ludo-android-builds
           path: |
             app/build/outputs/apk/debug/*.apk
-            app/build/outputs/apk/release/*.apk
             app/build/outputs/bundle/release/*.aab
           if-no-files-found: error
+          
