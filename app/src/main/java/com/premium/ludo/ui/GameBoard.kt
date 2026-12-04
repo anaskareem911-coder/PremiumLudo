@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -14,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -23,6 +25,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import com.premium.ludo.game.LudoGameState
 import com.premium.ludo.game.LudoRules
 import com.premium.ludo.game.PlayerColor
@@ -60,30 +63,38 @@ fun GameBoard(
 ) {
     val legalMoves = LudoRules.legalMoves(state)
     BoxWithConstraints(modifier = modifier) {
-        val cellSize = maxWidth / 15
-        Canvas(modifier = Modifier.matchParentSize()) {
+        val cellSize = maxWidth / 15f
+        Canvas(modifier = Modifier.fillMaxSize()) {
             drawBoard()
         }
 
         state.players.forEachIndexed { playerIndex, player ->
-            state.tokenPositions[playerIndex].forEachIndexed { tokenIndex, progress ->
+            val positions = state.tokenPositions.getOrNull(playerIndex) ?: List(4) { -1 }
+            positions.forEachIndexed { tokenIndex, progress ->
                 val coordinate = when {
-                    progress == -1 -> homeCells.getValue(player)[tokenIndex]
+                    progress < 0 -> homeCells.getValue(player)[tokenIndex]
                     progress < 51 -> track[(player.startOffset + progress) % track.size]
                     progress < LudoRules.FINISHED_POSITION -> homeLanes.getValue(player)[progress - 51]
                     else -> 7 to 7
                 }
                 val selectable = playerIndex == state.currentPlayerIndex && tokenIndex in legalMoves
+                val stackShift = (tokenIndex * 1.5f).dp
                 Box(
                     modifier = Modifier
-                        .offset(x = cellSize * coordinate.first, y = cellSize * coordinate.second)
+                        .zIndex(if (selectable) 2f else 1f)
+                        .offset(
+                            x = (cellSize * coordinate.first.toFloat()) + (if (progress >= 0) stackShift else 0.dp),
+                            y = (cellSize * coordinate.second.toFloat()) + (if (progress >= 0) stackShift else 0.dp),
+                        )
                         .size(cellSize)
-                        .padding(3.dp)
+                        .padding(2.dp)
+                        .shadow(if (selectable) 4.dp else 2.dp, CircleShape)
                         .clip(CircleShape)
                         .background(Color(player.argb))
-                        .then(
-                            if (selectable) Modifier.border(2.dp, Color.White, CircleShape)
-                            else Modifier.border(1.dp, Color.White.copy(alpha = 0.4f), CircleShape),
+                        .border(
+                            width = if (selectable) 2.5.dp else 1.5.dp,
+                            color = if (selectable) Color.Yellow else Color.White,
+                            shape = CircleShape,
                         )
                         .clickable(
                             enabled = selectable,
@@ -96,7 +107,14 @@ fun GameBoard(
                             role = Role.Button
                         },
                     contentAlignment = Alignment.Center,
-                ) {}
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(cellSize * 0.42f)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.85f))
+                    )
+                }
             }
         }
     }
