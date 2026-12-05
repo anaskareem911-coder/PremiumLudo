@@ -31,13 +31,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -175,7 +176,7 @@ private fun LudoHomeLobby(onSelectMode: (vsComputer: Boolean, defaultMode: Strin
         verticalArrangement = Arrangement.SpaceBetween,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Top Header Bar with Avatar, Settings, Mail, 162 Gems, 12,600 Coins, Cart
+        // Top Header Bar
         Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
@@ -217,7 +218,7 @@ private fun LudoHomeLobby(onSelectMode: (vsComputer: Boolean, defaultMode: Strin
                 }
             }
 
-            // Sub-header badges (₹25 Only, KING Free Dice, K badge, LIVE, FREE chest, Spin)
+            // Sub-header badges
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -263,7 +264,6 @@ private fun LudoHomeLobby(onSelectMode: (vsComputer: Boolean, defaultMode: Strin
                     LogoLetterOrb("D", Color(0xFF149447))
                     LogoLetterOrb("O", Color(0xFFFCD116))
                 }
-                // Crown tilted over "L"
                 Canvas(
                     modifier = Modifier
                         .size(width = 58.dp, height = 34.dp)
@@ -283,7 +283,6 @@ private fun LudoHomeLobby(onSelectMode: (vsComputer: Boolean, defaultMode: Strin
                 )
             }
 
-            // 3D Isometric Board & 4 Colored Pawns Illustration
             Canvas(
                 modifier = Modifier
                     .width(240.dp)
@@ -293,7 +292,7 @@ private fun LudoHomeLobby(onSelectMode: (vsComputer: Boolean, defaultMode: Strin
             }
         }
 
-        // 5 Gold Mode Cards (ONLINE, TEAM UP, FRIENDS on row 1; COMPUTER, PASS N PLAY on row 2)
+        // 5 Gold Mode Cards
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -386,7 +385,6 @@ private fun LudoHomeLobby(onSelectMode: (vsComputer: Boolean, defaultMode: Strin
                 MiniRoundIcon(symbol = "🐍")
             }
 
-            // SEASON 28 CLAIM Banner
             Row(
                 modifier = Modifier
                     .clip(RoundedCornerShape(12.dp))
@@ -418,7 +416,6 @@ private fun LudoHomeLobby(onSelectMode: (vsComputer: Boolean, defaultMode: Strin
                 )
             }
 
-            // Bottom Navigation Bar (HOME, EVENT, ADDA, INVENTORY, SOCIAL)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -460,13 +457,12 @@ private fun SelectGameModeOverlay(
             verticalArrangement = Arrangement.SpaceBetween,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // SELECT THEME Pill
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
@@ -477,9 +473,8 @@ private fun SelectGameModeOverlay(
                     Text("SELECT THEME", color = Color.White, fontWeight = FontWeight.Black, fontSize = 11.sp)
                 }
 
-                Spacer(Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
-                // SELECT TOKEN Band (Full width royal blue panel with gold top/bottom border)
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -489,7 +484,7 @@ private fun SelectGameModeOverlay(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text("SELECT TOKEN", color = GoldBright, fontWeight = FontWeight.Black, fontSize = 16.sp)
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -506,7 +501,7 @@ private fun SelectGameModeOverlay(
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (kind == "PIN") {
-                                    Canvas(modifier = Modifier.size(30.dp, 38.dp)) {
+                                    Canvas(modifier = Modifier.size(width = 30.dp, height = 38.dp)) {
                                         drawLobbyPinIcon(Color(0xFF1C8ADB))
                                     }
                                 } else {
@@ -554,9 +549,8 @@ private fun SelectGameModeOverlay(
                     }
                 }
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-                // SELECT GAME Panel
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -568,7 +562,7 @@ private fun SelectGameModeOverlay(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("SELECT GAME", color = GoldBright, fontWeight = FontWeight.Black, fontSize = 17.sp)
-                        Spacer(Modifier.width(12.dp))
+                        Spacer(modifier = Modifier.width(12.dp))
                         Box(
                             modifier = Modifier
                                 .size(22.dp)
@@ -607,9 +601,8 @@ private fun SelectGameModeOverlay(
                         onClick = { onModeChange("QUICK") }
                     )
 
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(modifier = Modifier.height(4.dp))
 
-                    // Glowing Next Button
                     LudoKingPillButton(
                         mainText = "Next",
                         subText = null,
@@ -618,7 +611,6 @@ private fun SelectGameModeOverlay(
                 }
             }
 
-            // Bottom Left Round Gold Back Button
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -663,13 +655,12 @@ private fun ChooseColorAndNameOverlay(
             verticalArrangement = Arrangement.SpaceBetween,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(28.dp))
+            Spacer(modifier = Modifier.height(28.dp))
 
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Load Saved Games Pill
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(18.dp))
@@ -680,9 +671,8 @@ private fun ChooseColorAndNameOverlay(
                     Text("Load Saved Games", color = GoldBright, fontWeight = FontWeight.Black, fontSize = 13.sp)
                 }
 
-                Spacer(Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(8.dp))
 
-                // Main Royal Blue CHOOSE COLOR AND NAME Panel
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -700,7 +690,6 @@ private fun ChooseColorAndNameOverlay(
                     )
 
                     if (playerCount == 2) {
-                        // Pair 1: Blue & Green
                         ColorPairBand(
                             selected = useBlueGreenPair,
                             pinColor1 = Color(0xFF1C8ADB),
@@ -712,7 +701,6 @@ private fun ChooseColorAndNameOverlay(
                             onSelect = { onPairChange(true) }
                         )
 
-                        // Pair 2: Red & Yellow
                         ColorPairBand(
                             selected = !useBlueGreenPair,
                             pinColor1 = Color(0xFFE52521),
@@ -724,7 +712,6 @@ private fun ChooseColorAndNameOverlay(
                             onSelect = { onPairChange(false) }
                         )
                     } else {
-                        // 3P or 4P individual name inputs
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -741,9 +728,8 @@ private fun ChooseColorAndNameOverlay(
                         }
                     }
 
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(2.dp))
 
-                    // 2P, 3P, 4P, 5P, 6P Gold Circle Buttons
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -779,18 +765,16 @@ private fun ChooseColorAndNameOverlay(
                     }
                 }
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
-                // Play Button
                 LudoKingPillButton(
                     mainText = "Play",
                     subText = null,
                     onClick = onPlayNormal
                 )
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
-                // Play - One Token Out - Button
                 LudoKingPillButton(
                     mainText = "Play",
                     subText = "- One Token Out -",
@@ -798,7 +782,6 @@ private fun ChooseColorAndNameOverlay(
                 )
             }
 
-            // Bottom Left Round Gold Back Button
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -832,7 +815,6 @@ private fun ColorPairBand(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Green Check Circle
         Box(
             modifier = Modifier
                 .size(34.dp)
@@ -864,7 +846,7 @@ private fun PlayerInputRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Canvas(modifier = Modifier.size(20.dp, 26.dp)) {
+        Canvas(modifier = Modifier.size(width = 20.dp, height = 26.dp)) {
             drawLobbyPinIcon(pinColor)
         }
 
@@ -913,7 +895,6 @@ private fun GameModeOptionRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Left Square Mode Icon Box
         Box(
             modifier = Modifier
                 .size(54.dp)
@@ -925,7 +906,6 @@ private fun GameModeOptionRow(
             Text(iconLabel, color = Color.White, fontWeight = FontWeight.Black, fontSize = 13.sp)
         }
 
-        // Right Pill with Gold Radio Ring
         Row(
             modifier = Modifier
                 .weight(1f)
@@ -958,7 +938,7 @@ private fun GameModeOptionRow(
                 }
                 Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Black)
             }
-            Spacer(Modifier.width(24.dp))
+            Spacer(modifier = Modifier.width(24.dp))
         }
     }
 }
@@ -1120,7 +1100,7 @@ private fun LudoKingModeCard(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(icon, fontSize = 28.sp)
-            Spacer(Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = title,
                 color = Color(0xFF1E293B),
@@ -1130,7 +1110,7 @@ private fun LudoKingModeCard(
             )
         }
         if (playersText != null) {
-            Spacer(Modifier.height(3.dp))
+            Spacer(modifier = Modifier.height(3.dp))
             Text(
                 text = "● $playersText",
                 color = Color(0xFF86EFAC),
@@ -1218,24 +1198,22 @@ private fun DrawScope.drawCenterpieceBoardAndPawns() {
     drawPath(boardPath, Color.White)
     drawPath(boardPath, Color(0xFF1E3A8A), style = Stroke(width = 4f))
 
-    // 4 Colored Quadrants on Perspective Board
     drawRect(Color(0xFFE52521), Offset(w * 0.30f, h * 0.31f), Size(w * 0.15f, h * 0.16f))
     drawRect(Color(0xFF149447), Offset(w * 0.55f, h * 0.31f), Size(w * 0.15f, h * 0.16f))
     drawRect(Color(0xFF1C8ADB), Offset(w * 0.22f, h * 0.54f), Size(w * 0.21f, h * 0.19f))
     drawRect(Color(0xFFFCD116), Offset(w * 0.57f, h * 0.54f), Size(w * 0.21f, h * 0.19f))
 
-    // Center White Dice
     drawRoundRect(
         color = Color.White,
         topLeft = Offset(w * 0.43f, h * 0.22f),
         size = Size(w * 0.14f, h * 0.34f),
-        cornerRadius = androidx.compose.ui.geometry.CornerRadius(10f, 10f)
+        cornerRadius = CornerRadius(10f, 10f)
     )
     drawRoundRect(
         color = Color(0xFF1E293B),
         topLeft = Offset(w * 0.43f, h * 0.22f),
         size = Size(w * 0.14f, h * 0.34f),
-        cornerRadius = androidx.compose.ui.geometry.CornerRadius(10f, 10f),
+        cornerRadius = CornerRadius(10f, 10f),
         style = Stroke(width = 3f)
     )
     drawCircle(Color(0xFF1E293B), 4f, Offset(w * 0.47f, h * 0.32f))
@@ -1244,7 +1222,6 @@ private fun DrawScope.drawCenterpieceBoardAndPawns() {
     drawCircle(Color(0xFF1E293B), 4f, Offset(w * 0.47f, h * 0.46f))
     drawCircle(Color(0xFF1E293B), 4f, Offset(w * 0.53f, h * 0.46f))
 
-    // 4 Classic 3D Pawns (Red back-left, Green back-right, Blue front-left, Yellow front-right)
     drawClassicPawn(Offset(w * 0.26f, h * 0.36f), h * 0.32f, Color(0xFFE52521))
     drawClassicPawn(Offset(w * 0.74f, h * 0.36f), h * 0.32f, Color(0xFF149447))
     drawClassicPawn(Offset(w * 0.14f, h * 0.66f), h * 0.46f, Color(0xFF1C8ADB))
@@ -1254,7 +1231,7 @@ private fun DrawScope.drawCenterpieceBoardAndPawns() {
 private fun DrawScope.drawClassicPawn(baseCenter: Offset, height: Float, color: Color) {
     val body = Path().apply {
         moveTo(baseCenter.x - height * 0.34f, baseCenter.y + height * 0.32f)
-        quadraticTo(baseCenter.x, baseCenter.y + height * 0.42f, baseCenter.x + height * 0.34f, baseCenter.y + height * 0.32f)
+        lineTo(baseCenter.x + height * 0.34f, baseCenter.y + height * 0.32f)
         lineTo(baseCenter.x + height * 0.14f, baseCenter.y - height * 0.24f)
         lineTo(baseCenter.x - height * 0.14f, baseCenter.y - height * 0.24f)
         close()
