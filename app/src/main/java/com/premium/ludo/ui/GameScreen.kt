@@ -200,13 +200,15 @@ private val track = listOf(
     0 to 7, 0 to 6,
 )
 
+// 6 home lane steps (progress 51..56) leading into center triangle (57)
 private val homeLanes = mapOf(
-    PlayerColor.RED to listOf(1 to 7, 2 to 7, 3 to 7, 4 to 7, 5 to 7),
-    PlayerColor.GREEN to listOf(7 to 1, 7 to 2, 7 to 3, 7 to 4, 7 to 5),
-    PlayerColor.YELLOW to listOf(13 to 7, 12 to 7, 11 to 7, 10 to 7, 9 to 7),
-    PlayerColor.BLUE to listOf(7 to 13, 7 to 12, 7 to 11, 7 to 10, 7 to 9),
+    PlayerColor.RED to listOf(0 to 7, 1 to 7, 2 to 7, 3 to 7, 4 to 7, 5 to 7),
+    PlayerColor.GREEN to listOf(7 to 0, 7 to 1, 7 to 2, 7 to 3, 7 to 4, 7 to 5),
+    PlayerColor.YELLOW to listOf(14 to 7, 13 to 7, 12 to 7, 11 to 7, 10 to 7, 9 to 7),
+    PlayerColor.BLUE to listOf(7 to 14, 7 to 13, 7 to 12, 7 to 11, 7 to 10, 7 to 9),
 )
 
+// Exact grid indices (0..14) matching the 4 circles drawn inside each yard
 private val homeCells = mapOf(
     PlayerColor.RED to listOf(2 to 2, 4 to 2, 2 to 4, 4 to 4),
     PlayerColor.GREEN to listOf(10 to 2, 12 to 2, 10 to 4, 12 to 4),
@@ -214,7 +216,7 @@ private val homeCells = mapOf(
     PlayerColor.BLUE to listOf(2 to 10, 4 to 10, 2 to 12, 4 to 12),
 )
 
-// Distinct positions inside the center home triangle when finished (progress == 57)
+// Non-overlapping resting spots inside each player's center home triangle (progress == 57)
 private val finishedHomeSpots = mapOf(
     PlayerColor.RED to listOf(6.18f to 6.45f, 6.18f to 6.82f, 6.18f to 7.18f, 6.18f to 7.55f),
     PlayerColor.GREEN to listOf(6.45f to 6.18f, 6.82f to 6.18f, 7.18f to 6.18f, 7.55f to 6.18f),
@@ -234,18 +236,19 @@ private fun playerBoardColor(player: PlayerColor): Color = when (player) {
     PlayerColor.BLUE -> BoardBlue
 }
 
+// Returns grid cell index (0..14) whose center (gx + 0.5, gy + 0.5) holds the token tip
 private fun tokenGridCoord(player: PlayerColor, progress: Int, tokenIndex: Int): Pair<Float, Float> {
     return when {
         progress < 0 -> {
             val (x, y) = homeCells.getValue(player)[tokenIndex]
             x.toFloat() to y.toFloat()
         }
-        progress <= 51 -> {
+        progress < 51 -> {
             val (x, y) = track[(player.startOffset + progress) % track.size]
             x.toFloat() to y.toFloat()
         }
         progress < LudoRules.FINISHED_POSITION -> {
-            val (x, y) = homeLanes.getValue(player)[progress - 52]
+            val (x, y) = homeLanes.getValue(player)[progress - 51]
             x.toFloat() to y.toFloat()
         }
         else -> finishedHomeSpots.getValue(player)[tokenIndex]
@@ -269,7 +272,7 @@ fun GameScreen(
     var rollingFace by remember { mutableIntStateOf(1) }
     var diceTilt by remember { mutableFloatStateOf(0f) }
 
-    // Stores previous rolled number for each player so it shows before their next roll
+    // Remember each player's previous roll so dice boxes never look blank
     val lastRollMap = remember { mutableStateMapOf<PlayerColor, Int>() }
 
     var animPlayerIdx by remember { mutableIntStateOf(-1) }
@@ -297,7 +300,7 @@ fun GameScreen(
     val pulseTransition = rememberInfiniteTransition(label = "turnPulse")
     val pulseScale by pulseTransition.animateFloat(
         initialValue = 1.0f,
-        targetValue = 1.15f,
+        targetValue = 1.14f,
         animationSpec = infiniteRepeatable(tween(520), RepeatMode.Reverse),
         label = "pulseScale"
     )
@@ -508,7 +511,7 @@ fun GameScreen(
                         DicePod(
                             playerColor = BoardRed,
                             diceValue = if (isTurn) (if (isRollingAnim) rollingFace else state.diceValue) else null,
-                            previousValue = lastRollMap[PlayerColor.RED],
+                            previousValue = lastRollMap[PlayerColor.RED] ?: 1,
                             diceTilt = if (isTurn) diceTilt else 0f,
                             isActive = !isFinished && isTurn,
                             canRoll = !isFinished && !isBotTurn && !isRollingAnim && !isTokenAnimating && state.diceValue == null && isTurn,
@@ -530,7 +533,7 @@ fun GameScreen(
                         DicePod(
                             playerColor = playerBoardColor(topRightPlayer),
                             diceValue = if (isTurn) (if (isRollingAnim) rollingFace else state.diceValue) else null,
-                            previousValue = lastRollMap[topRightPlayer],
+                            previousValue = lastRollMap[topRightPlayer] ?: 1,
                             diceTilt = if (isTurn) diceTilt else 0f,
                             isActive = !isFinished && isTurn,
                             canRoll = !isFinished && !isBotTurn && !isRollingAnim && !isTokenAnimating && state.diceValue == null && isTurn,
@@ -572,7 +575,7 @@ fun GameScreen(
                         DicePod(
                             playerColor = playerBoardColor(bottomLeftPlayer),
                             diceValue = if (isTurn) (if (isRollingAnim) rollingFace else state.diceValue) else null,
-                            previousValue = lastRollMap[bottomLeftPlayer],
+                            previousValue = lastRollMap[bottomLeftPlayer] ?: 1,
                             diceTilt = if (isTurn) diceTilt else 0f,
                             isActive = !isFinished && isTurn,
                             canRoll = !isFinished && !isBotTurn && !isRollingAnim && !isTokenAnimating && state.diceValue == null && isTurn,
@@ -592,7 +595,7 @@ fun GameScreen(
                         DicePod(
                             playerColor = BoardYellow,
                             diceValue = if (isTurn) (if (isRollingAnim) rollingFace else state.diceValue) else null,
-                            previousValue = lastRollMap[PlayerColor.YELLOW],
+                            previousValue = lastRollMap[PlayerColor.YELLOW] ?: 1,
                             diceTilt = if (isTurn) diceTilt else 0f,
                             isActive = !isFinished && isTurn,
                             canRoll = !isFinished && !isBotTurn && !isRollingAnim && !isTokenAnimating && state.diceValue == null && isTurn,
@@ -730,7 +733,7 @@ private fun ClassicLudoBoard(
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawClassicLudoBoard()
 
-            // Color-coded movement trail
+            // Color-coded movement trail centered in cells
             val cellPx = size.width / 15f
             val now = System.currentTimeMillis()
             trailPoints.forEach { tp ->
@@ -739,7 +742,7 @@ private fun ClassicLudoBoard(
                     val alpha = (1f - age / 750f) * 0.65f
                     drawCircle(
                         color = tp.color.copy(alpha = alpha),
-                        radius = cellPx * 0.32f * (1f - age / 1100f),
+                        radius = cellPx * 0.30f * (1f - age / 1100f),
                         center = Offset((tp.gx + 0.5f) * cellPx, (tp.gy + 0.5f) * cellPx)
                     )
                 }
@@ -781,22 +784,26 @@ private fun ClassicLudoBoard(
                 val coordinate = tokenGridCoord(player, progress, tokenIndex)
                 val selectable = !isAnyAnimating && state.winner == null && playerIndex == state.currentPlayerIndex && tokenIndex in legalMoves
                 val isFinishedToken = progress >= LudoRules.FINISHED_POSITION
-                val stackShift = if (progress >= 0 && !isFinishedToken && !isThisTokenAnimating) (tokenIndex * 1.8f).dp else 0.dp
+                val stackShift = if (progress >= 0 && !isFinishedToken && !isThisTokenAnimating) (tokenIndex * 1.4f).dp else 0.dp
                 val scale = when {
                     isFinishedToken -> 0.72f
                     selectable -> pulseScale
-                    isThisTokenAnimating -> 1.18f
+                    isThisTokenAnimating -> 1.15f
                     else -> 1.0f
                 }
-                val pinWidth = cellSize * 1.18f * scale
-                val pinHeight = cellSize * 1.56f * scale
+                val pinWidth = cellSize * 1.12f * scale
+                val pinHeight = cellSize * 1.48f * scale
+
+                // Exact tip-to-cell-center alignment: tip in drawPinToken is at y = pinHeight * 0.94f
+                val cellCenterX = cellSize * (coordinate.first + 0.5f)
+                val cellCenterY = cellSize * (coordinate.second + 0.5f)
 
                 Box(
                     modifier = Modifier
                         .zIndex(if (isThisTokenAnimating) 5f else if (selectable) 3f else 1f)
                         .offset(
-                            x = (cellSize * coordinate.first) + (cellSize - pinWidth) / 2f + stackShift,
-                            y = (cellSize * coordinate.second) - (pinHeight - cellSize) * 0.72f + stackShift - hopY,
+                            x = cellCenterX - (pinWidth / 2f) + stackShift,
+                            y = cellCenterY - (pinHeight * 0.94f) + stackShift - hopY,
                         )
                         .size(width = pinWidth, height = pinHeight)
                         .clickable(
@@ -838,22 +845,22 @@ private fun DrawScope.drawPinToken(color: Color, highlighted: Boolean, ringRotat
         size = Size(headRadius * 1.44f, h * 0.14f)
     )
 
-    // Rotating dashed chakri ring under active tokens
+    // Rotating dashed chakri ring centered right at the token tip (cell center)
     if (highlighted) {
-        rotate(degrees = ringRotation, pivot = Offset(cx, tipY - h * 0.05f)) {
+        rotate(degrees = ringRotation, pivot = Offset(cx, tipY)) {
             drawCircle(
                 color = Color(0xFF111827),
-                radius = headRadius * 1.18f,
-                center = Offset(cx, tipY - h * 0.05f),
+                radius = headRadius * 1.15f,
+                center = Offset(cx, tipY),
                 style = Stroke(
-                    width = w * 0.08f,
+                    width = w * 0.085f,
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
                 )
             )
             drawCircle(
                 color = Color(0xFFFFEA00),
-                radius = headRadius * 1.18f,
-                center = Offset(cx, tipY - h * 0.05f),
+                radius = headRadius * 1.15f,
+                center = Offset(cx, tipY),
                 style = Stroke(
                     width = w * 0.05f,
                     pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 9f)
@@ -938,8 +945,9 @@ private fun DrawScope.drawClassicLudoBoard() {
 
     homeLanes.forEach { (playerColor, cells) ->
         val c = playerBoardColor(playerColor)
-        cells.forEach { (x, y) ->
-            drawRect(color = c, topLeft = Offset(x * cell, y * cell), size = cellSize)
+        cells.forEachIndexed { laneIdx, (x, y) ->
+            val fill = if (laneIdx == 0) Color.White else c
+            drawRect(color = fill, topLeft = Offset(x * cell, y * cell), size = cellSize)
             drawRect(color = Color(0xFF94A3B8), topLeft = Offset(x * cell, y * cell), size = cellSize, style = Stroke(width = cell * 0.03f))
         }
     }
@@ -1007,7 +1015,7 @@ private fun DrawScope.drawEntryArrow(center: Offset, radius: Float, color: Color
 private fun DicePod(
     playerColor: Color,
     diceValue: Int?,
-    previousValue: Int?,
+    previousValue: Int,
     diceTilt: Float,
     isActive: Boolean,
     canRoll: Boolean,
@@ -1015,8 +1023,12 @@ private fun DicePod(
     onClick: () -> Unit,
 ) {
     val borderColor = if (isActive) Color(0xFFFFD166) else Color(0xFF94A3B8)
-    val displayValue = diceValue ?: (if (isActive) previousValue else null)
-    val isGhostPrevious = diceValue == null && isActive && previousValue != null
+    val displayValue = diceValue ?: previousValue
+    val dotAlpha = when {
+        diceValue != null -> 1.0f
+        isActive -> 0.72f
+        else -> 0.45f
+    }
 
     Row(
         modifier = Modifier
@@ -1045,7 +1057,7 @@ private fun DicePod(
             contentAlignment = Alignment.Center,
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                drawDiceDots(displayValue, alpha = if (isGhostPrevious) 0.35f else 1f)
+                drawDiceDots(displayValue, alpha = dotAlpha)
             }
         }
         if (!podOnLeft) {
