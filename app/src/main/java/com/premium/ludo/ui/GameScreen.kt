@@ -32,7 +32,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -134,15 +133,43 @@ private object LudoSoundEngine {
         playSamples(buf)
     }
 
+    fun playSafeStar() {
+        val count = (SAMPLE_RATE * 0.24).toInt()
+        val buf = ShortArray(count)
+        val notes = listOf(880.0, 1174.66, 1567.98)
+        for (i in 0 until count) {
+            val t = i.toDouble() / SAMPLE_RATE
+            val idx = ((t / 0.24) * notes.size).toInt().coerceIn(0, notes.lastIndex)
+            val localT = t - idx * (0.24 / notes.size)
+            val env = exp(-localT * 20.0)
+            val s = sin(2.0 * PI * notes[idx] * t) * env
+            buf[i] = (s.coerceIn(-1.0, 1.0) * 23000).toInt().toShort()
+        }
+        playSamples(buf)
+    }
+
     fun playCapture() {
-        val count = (SAMPLE_RATE * 0.28).toInt()
+        val count = (SAMPLE_RATE * 0.26).toInt()
         val buf = ShortArray(count)
         for (i in 0 until count) {
             val t = i.toDouble() / SAMPLE_RATE
-            val freq = 700.0 - (t / 0.28) * 520.0
+            val freq = 740.0 - (t / 0.26) * 520.0
             val env = exp(-t * 10.0)
             val s = sin(2.0 * PI * freq * t) * env
             buf[i] = (s.coerceIn(-1.0, 1.0) * 26000).toInt().toShort()
+        }
+        playSamples(buf)
+    }
+
+    fun playReverseStep() {
+        val count = (SAMPLE_RATE * 0.032).toInt()
+        val buf = ShortArray(count)
+        for (i in 0 until count) {
+            val t = i.toDouble() / SAMPLE_RATE
+            val freq = 620.0 - (t / 0.032) * 260.0
+            val env = exp(-t * 65.0)
+            val s = sin(2.0 * PI * freq * t) * env
+            buf[i] = (s.coerceIn(-1.0, 1.0) * 18000).toInt().toShort()
         }
         playSamples(buf)
     }
@@ -163,14 +190,14 @@ private object LudoSoundEngine {
     }
 
     fun playWinFanfare() {
-        val count = (SAMPLE_RATE * 0.65).toInt()
+        val count = (SAMPLE_RATE * 0.72).toInt()
         val buf = ShortArray(count)
-        val notes = listOf(523.25, 659.25, 783.99, 1046.5, 1318.5)
+        val notes = listOf(523.25, 659.25, 783.99, 1046.5, 1318.5, 1567.98)
         for (i in 0 until count) {
             val t = i.toDouble() / SAMPLE_RATE
-            val idx = ((t / 0.65) * notes.size).toInt().coerceIn(0, notes.lastIndex)
-            val localT = t - idx * (0.65 / notes.size)
-            val env = exp(-localT * 12.0)
+            val idx = ((t / 0.72) * notes.size).toInt().coerceIn(0, notes.lastIndex)
+            val localT = t - idx * (0.72 / notes.size)
+            val env = exp(-localT * 11.0)
             val s = sin(2.0 * PI * notes[idx] * t) * env
             buf[i] = (s.coerceIn(-1.0, 1.0) * 26000).toInt().toShort()
         }
@@ -200,7 +227,6 @@ private val track = listOf(
     0 to 7, 0 to 6,
 )
 
-// 6 home lane steps (progress 51..56) leading into center triangle (57)
 private val homeLanes = mapOf(
     PlayerColor.RED to listOf(0 to 7, 1 to 7, 2 to 7, 3 to 7, 4 to 7, 5 to 7),
     PlayerColor.GREEN to listOf(7 to 0, 7 to 1, 7 to 2, 7 to 3, 7 to 4, 7 to 5),
@@ -208,7 +234,6 @@ private val homeLanes = mapOf(
     PlayerColor.BLUE to listOf(7 to 14, 7 to 13, 7 to 12, 7 to 11, 7 to 10, 7 to 9),
 )
 
-// Exact grid indices (0..14) matching the 4 circles drawn inside each yard
 private val homeCells = mapOf(
     PlayerColor.RED to listOf(2 to 2, 4 to 2, 2 to 4, 4 to 4),
     PlayerColor.GREEN to listOf(10 to 2, 12 to 2, 10 to 4, 12 to 4),
@@ -216,7 +241,6 @@ private val homeCells = mapOf(
     PlayerColor.BLUE to listOf(2 to 10, 4 to 10, 2 to 12, 4 to 12),
 )
 
-// Non-overlapping resting spots inside each player's center home triangle (progress == 57)
 private val finishedHomeSpots = mapOf(
     PlayerColor.RED to listOf(6.18f to 6.45f, 6.18f to 6.82f, 6.18f to 7.18f, 6.18f to 7.55f),
     PlayerColor.GREEN to listOf(6.45f to 6.18f, 6.82f to 6.18f, 7.18f to 6.18f, 7.55f to 6.18f),
@@ -236,7 +260,6 @@ private fun playerBoardColor(player: PlayerColor): Color = when (player) {
     PlayerColor.BLUE -> BoardBlue
 }
 
-// Returns grid cell index (0..14) whose center (gx + 0.5, gy + 0.5) holds the token tip
 private fun tokenGridCoord(player: PlayerColor, progress: Int, tokenIndex: Int): Pair<Float, Float> {
     return when {
         progress < 0 -> {
@@ -272,14 +295,18 @@ fun GameScreen(
     var rollingFace by remember { mutableIntStateOf(1) }
     var diceTilt by remember { mutableFloatStateOf(0f) }
 
-    // Remember each player's previous roll so dice boxes never look blank
     val lastRollMap = remember { mutableStateMapOf<PlayerColor, Int>() }
 
     var animPlayerIdx by remember { mutableIntStateOf(-1) }
     var animTokenIdx by remember { mutableIntStateOf(-1) }
     var animProgress by remember { mutableIntStateOf(-1) }
     var animHopOffset by remember { mutableFloatStateOf(0f) }
-    val isTokenAnimating = animPlayerIdx >= 0
+
+    var returnPlayerIdx by remember { mutableIntStateOf(-1) }
+    var returnTokenIdx by remember { mutableIntStateOf(-1) }
+    var returnProgress by remember { mutableIntStateOf(-1) }
+
+    val isAnyAnimating = animPlayerIdx >= 0 || returnPlayerIdx >= 0
 
     val trailPoints = remember { mutableStateListOf<TrailPoint>() }
 
@@ -300,7 +327,7 @@ fun GameScreen(
     val pulseTransition = rememberInfiniteTransition(label = "turnPulse")
     val pulseScale by pulseTransition.animateFloat(
         initialValue = 1.0f,
-        targetValue = 1.14f,
+        targetValue = 1.12f,
         animationSpec = infiniteRepeatable(tween(520), RepeatMode.Reverse),
         label = "pulseScale"
     )
@@ -318,7 +345,7 @@ fun GameScreen(
     )
 
     val performAnimatedRoll: () -> Unit = {
-        if (!isRollingAnim && !isTokenAnimating && state.diceValue == null && !isFinished) {
+        if (!isRollingAnim && !isAnyAnimating && state.diceValue == null && !isFinished) {
             scope.launch {
                 rollingFace = lastRollMap[activePlayer] ?: 1
                 isRollingAnim = true
@@ -343,13 +370,12 @@ fun GameScreen(
 
     val performAnimatedMove: (Int) -> Unit = { tokenIndex ->
         val dice = state.diceValue
-        if (dice != null && !isTokenAnimating && !isRollingAnim && !isFinished) {
+        if (dice != null && !isAnyAnimating && !isRollingAnim && !isFinished) {
             scope.launch {
                 val pIdx = state.currentPlayerIndex
                 val playerEnum = state.players[pIdx]
                 val pColor = playerBoardColor(playerEnum)
                 val startPos = state.tokenPositions[pIdx][tokenIndex]
-                val beforeHomeCount = state.tokenPositions.flatten().count { it < 0 }
 
                 animPlayerIdx = pIdx
                 animTokenIdx = tokenIndex
@@ -382,11 +408,48 @@ fun GameScreen(
                 val now = System.currentTimeMillis()
                 trailPoints.removeAll { now - it.createdAt > 750L }
 
+                val finalPos = animProgress
                 val afterState = LudoRules.moveToken(state, tokenIndex)
-                val afterHomeCount = afterState.tokenPositions.flatten().count { it < 0 }
-                if (afterHomeCount > beforeHomeCount) {
+
+                if (finalPos in 0..50) {
+                    val landingTrackCell = (playerEnum.startOffset + finalPos) % 52
+                    if (landingTrackCell in LudoRules.safeCells) {
+                        launch(Dispatchers.Default) { LudoSoundEngine.playSafeStar() }
+                    }
+                }
+
+                var capturedPIdx = -1
+                var capturedTIdx = -1
+                var capturedOldPos = -1
+                for (opIdx in state.players.indices) {
+                    if (opIdx == pIdx) continue
+                    for (opTIdx in state.tokenPositions[opIdx].indices) {
+                        val oldP = state.tokenPositions[opIdx][opTIdx]
+                        val newP = afterState.tokenPositions[opIdx][opTIdx]
+                        if (oldP >= 0 && newP < 0) {
+                            capturedPIdx = opIdx
+                            capturedTIdx = opTIdx
+                            capturedOldPos = oldP
+                            break
+                        }
+                    }
+                }
+
+                if (capturedPIdx >= 0) {
                     launch(Dispatchers.Default) { LudoSoundEngine.playCapture() }
-                } else if (animProgress == LudoRules.FINISHED_POSITION) {
+                    returnPlayerIdx = capturedPIdx
+                    returnTokenIdx = capturedTIdx
+                    val stride = if (capturedOldPos > 24) 2 else 1
+                    var rev = capturedOldPos
+                    while (rev >= 0) {
+                        returnProgress = rev
+                        launch(Dispatchers.Default) { LudoSoundEngine.playReverseStep() }
+                        delay(26)
+                        rev -= stride
+                    }
+                    returnProgress = -1
+                    delay(45)
+                } else if (finalPos == LudoRules.FINISHED_POSITION) {
                     launch(Dispatchers.Default) { LudoSoundEngine.playSixFanfare() }
                 }
 
@@ -395,19 +458,20 @@ fun GameScreen(
                 animTokenIdx = -1
                 animProgress = -1
                 animHopOffset = 0f
+                returnPlayerIdx = -1
+                returnTokenIdx = -1
+                returnProgress = -1
             }
         }
     }
 
-    // Auto-move if human has only 1 legal move
     LaunchedEffect(state.diceValue, legalMoves, isFinished) {
-        if (!isBotTurn && !isFinished && state.diceValue != null && legalMoves.size == 1 && !isTokenAnimating && !isRollingAnim) {
+        if (!isBotTurn && !isFinished && state.diceValue != null && legalMoves.size == 1 && !isAnyAnimating && !isRollingAnim) {
             delay(280)
             performAnimatedMove(legalMoves.first())
         }
     }
 
-    // Bot turn automation
     LaunchedEffect(
         state.currentPlayerIndex,
         state.diceValue,
@@ -415,9 +479,10 @@ fun GameScreen(
         state.tokenPositions,
         isFinished,
         isRollingAnim,
-        isTokenAnimating,
+        animPlayerIdx,
+        returnPlayerIdx,
     ) {
-        if (isBotTurn && !isRollingAnim && !isTokenAnimating) {
+        if (isBotTurn && !isRollingAnim && !isAnyAnimating) {
             delay(520)
             if (state.diceValue == null) {
                 performAnimatedRoll()
@@ -514,7 +579,7 @@ fun GameScreen(
                             previousValue = lastRollMap[PlayerColor.RED] ?: 1,
                             diceTilt = if (isTurn) diceTilt else 0f,
                             isActive = !isFinished && isTurn,
-                            canRoll = !isFinished && !isBotTurn && !isRollingAnim && !isTokenAnimating && state.diceValue == null && isTurn,
+                            canRoll = !isFinished && !isBotTurn && !isRollingAnim && !isAnyAnimating && state.diceValue == null && isTurn,
                             podOnLeft = true,
                             onClick = performAnimatedRoll
                         )
@@ -536,14 +601,14 @@ fun GameScreen(
                             previousValue = lastRollMap[topRightPlayer] ?: 1,
                             diceTilt = if (isTurn) diceTilt else 0f,
                             isActive = !isFinished && isTurn,
-                            canRoll = !isFinished && !isBotTurn && !isRollingAnim && !isTokenAnimating && state.diceValue == null && isTurn,
+                            canRoll = !isFinished && !isBotTurn && !isRollingAnim && !isAnyAnimating && state.diceValue == null && isTurn,
                             podOnLeft = false,
                             onClick = performAnimatedRoll
                         )
                     }
                 }
 
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(14.dp))
 
                 ClassicLudoBoard(
                     state = state,
@@ -551,6 +616,9 @@ fun GameScreen(
                     animTokenIdx = animTokenIdx,
                     animProgress = animProgress,
                     animHopOffset = animHopOffset,
+                    returnPlayerIdx = returnPlayerIdx,
+                    returnTokenIdx = returnTokenIdx,
+                    returnProgress = returnProgress,
                     pulseScale = pulseScale,
                     ringRotation = ringRotation,
                     trailPoints = trailPoints,
@@ -558,10 +626,10 @@ fun GameScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .aspectRatio(1f)
-                        .shadow(12.dp),
+                        .zIndex(2f),
                 )
 
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(8.dp))
 
                 Row(
                     modifier = Modifier
@@ -578,7 +646,7 @@ fun GameScreen(
                             previousValue = lastRollMap[bottomLeftPlayer] ?: 1,
                             diceTilt = if (isTurn) diceTilt else 0f,
                             isActive = !isFinished && isTurn,
-                            canRoll = !isFinished && !isBotTurn && !isRollingAnim && !isTokenAnimating && state.diceValue == null && isTurn,
+                            canRoll = !isFinished && !isBotTurn && !isRollingAnim && !isAnyAnimating && state.diceValue == null && isTurn,
                             podOnLeft = true,
                             onClick = performAnimatedRoll
                         )
@@ -598,7 +666,7 @@ fun GameScreen(
                             previousValue = lastRollMap[PlayerColor.YELLOW] ?: 1,
                             diceTilt = if (isTurn) diceTilt else 0f,
                             isActive = !isFinished && isTurn,
-                            canRoll = !isFinished && !isBotTurn && !isRollingAnim && !isTokenAnimating && state.diceValue == null && isTurn,
+                            canRoll = !isFinished && !isBotTurn && !isRollingAnim && !isAnyAnimating && state.diceValue == null && isTurn,
                             podOnLeft = false,
                             onClick = performAnimatedRoll
                         )
@@ -611,67 +679,208 @@ fun GameScreen(
             Spacer(Modifier.height(4.dp))
         }
 
-        // GAME COMPLETION / VICTORY OVERLAY
         val winner = state.winner
         if (isFinished && winner != null) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.78f))
-                    .zIndex(20f),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth(0.84f)
-                        .background(
-                            Brush.verticalGradient(listOf(Color(0xFF1E4C9A), Color(0xFF0C224A))),
-                            RoundedCornerShape(20.dp)
-                        )
-                        .border(3.dp, Color(0xFFFFD166), RoundedCornerShape(20.dp))
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "🏆 GAME OVER 🏆",
-                        color = Color(0xFFFFD166),
-                        fontSize = 26.sp,
-                        fontWeight = FontWeight.Black
-                    )
-                    Spacer(Modifier.height(14.dp))
+            LudoKingVictoryOverlay(
+                state = state,
+                winner = winner,
+                onHome = onNewGame,
+                onReplay = onNewGame
+            )
+        }
+    }
+}
+
+@Composable
+private fun LudoKingVictoryOverlay(
+    state: LudoGameState,
+    winner: PlayerColor,
+    onHome: () -> Unit,
+    onReplay: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.62f))
+            .zIndex(25f)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 14.dp, vertical = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Bottom
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val logoLetters = listOf(
+                    "L" to BoardBlue,
+                    "U" to BoardRed,
+                    "D" to BoardGreen,
+                    "O" to BoardYellow
+                )
+                logoLetters.forEach { (ch, col) ->
                     Box(
                         modifier = Modifier
-                            .size(54.dp)
+                            .size(34.dp)
                             .clip(CircleShape)
-                            .background(playerBoardColor(winner))
-                            .border(3.dp, Color.White, CircleShape)
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = "${winner.label} Won the Match!",
-                        color = Color.White,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Spacer(Modifier.height(22.dp))
-                    Button(
-                        onClick = onNewGame,
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF18A83B)),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
+                            .background(Color.White)
+                            .border(2.5.dp, Color(0xFFFFD166), CircleShape),
+                        contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "PLAY AGAIN",
-                            color = Color.White,
+                            text = ch,
+                            color = col,
                             fontWeight = FontWeight.Black,
-                            fontSize = 16.sp
+                            fontSize = 18.sp
+                        )
+                    }
+                    Spacer(Modifier.width(4.dp))
+                }
+                Spacer(Modifier.width(4.dp))
+                Text(
+                    text = "KING",
+                    color = Color(0xFFFFD166),
+                    fontWeight = FontWeight.Black,
+                    fontSize = 20.sp
+                )
+            }
+
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "Best Game on Google Play",
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp
+            )
+            Spacer(Modifier.height(10.dp))
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(listOf(Color(0xFF154596), Color(0xFF0A2458))),
+                        RoundedCornerShape(16.dp)
+                    )
+                    .border(3.dp, Color(0xFFFFD166), RoundedCornerShape(16.dp))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.horizontalGradient(
+                                listOf(Color(0xFF0D2D6B), Color(0xFF1E5AC8), Color(0xFF0D2D6B))
+                            ),
+                            RoundedCornerShape(topStart = 13.dp, topEnd = 13.dp)
+                        )
+                        .border(1.5.dp, Color(0xFFFFD166), RoundedCornerShape(topStart = 13.dp, topEnd = 13.dp))
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Congratulations!",
+                        color = Color(0xFFFFEA00),
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Black
+                    )
+                }
+
+                Spacer(Modifier.height(10.dp))
+
+                state.players.forEachIndexed { idx, pColor ->
+                    val isWinnerRow = pColor == winner
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 6.dp)
+                            .background(
+                                if (isWinnerRow) Color(0xFF1D4ED8).copy(alpha = 0.45f) else Color.Transparent,
+                                RoundedCornerShape(8.dp)
+                            )
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (isWinnerRow) {
+                                Text(text = "👑 ", fontSize = 18.sp)
+                            } else {
+                                Spacer(Modifier.width(26.dp))
+                            }
+                            Canvas(modifier = Modifier.size(22.dp)) {
+                                drawCenteredPinIcon(playerBoardColor(pColor))
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                text = "Player ${idx + 1}",
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
+                            )
+                        }
+
+                        Text(
+                            text = if (isWinnerRow) "Won" else "Lost",
+                            color = if (isWinnerRow) Color(0xFFFFEA00) else Color(0xFFCBD5E1),
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 15.sp
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    VictoryActionButton(label = "◀", bg = Color(0xFF2563EB), onClick = onHome)
+                    VictoryActionButton(label = "🏠", bg = Color(0xFF2563EB), onClick = onHome)
+                    VictoryActionButton(label = "🔗", bg = Color(0xFF2563EB), onClick = onHome)
+                    Box(
+                        modifier = Modifier
+                            .width(74.dp)
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(Color(0xFF22C55E))
+                            .border(2.dp, Color.White, RoundedCornerShape(10.dp))
+                            .clickable(onClick = onReplay),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "↻",
+                            color = Color.White,
+                            fontSize = 24.sp,
+                            fontWeight = FontWeight.Black
                         )
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun VictoryActionButton(label: String, bg: Color, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(bg)
+            .border(2.dp, Color(0xFFFFD166), RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            color = Color(0xFFFFEA00),
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Black
+        )
     }
 }
 
@@ -718,6 +927,9 @@ private fun ClassicLudoBoard(
     animTokenIdx: Int,
     animProgress: Int,
     animHopOffset: Float,
+    returnPlayerIdx: Int,
+    returnTokenIdx: Int,
+    returnProgress: Int,
     pulseScale: Float,
     ringRotation: Float,
     trailPoints: List<TrailPoint>,
@@ -725,15 +937,40 @@ private fun ClassicLudoBoard(
     modifier: Modifier = Modifier,
 ) {
     val legalMoves = LudoRules.legalMoves(state)
-    val isAnyAnimating = animPlayerIdx >= 0
+    val isAnyAnimating = animPlayerIdx >= 0 || returnPlayerIdx >= 0
+
+    val cellOccupants = remember(state.tokenPositions, animPlayerIdx, animTokenIdx, animProgress, returnPlayerIdx, returnTokenIdx, returnProgress) {
+        val map = mutableMapOf<Pair<Int, Int>, MutableList<Pair<Int, Int>>>()
+        state.players.forEachIndexed { pIdx, player ->
+            val positions = state.tokenPositions.getOrNull(pIdx) ?: List(4) { -1 }
+            positions.forEachIndexed { tIdx, stored ->
+                val prog = when {
+                    pIdx == animPlayerIdx && tIdx == animTokenIdx -> animProgress
+                    pIdx == returnPlayerIdx && tIdx == returnTokenIdx -> returnProgress
+                    else -> stored
+                }
+                if (prog in 0 until LudoRules.FINISHED_POSITION) {
+                    val (gx, gy) = tokenGridCoord(player, prog, tIdx)
+                    val key = gx.toInt() to gy.toInt()
+                    map.getOrPut(key) { mutableListOf() }.add(pIdx to tIdx)
+                }
+            }
+        }
+        map
+    }
+
     BoxWithConstraints(
-        modifier = modifier.border(2.dp, Color(0xFF0D3B66))
+        modifier = modifier
     ) {
         val cellSize = maxWidth / 15f
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        Canvas(
+            modifier = Modifier
+                .fillMaxSize()
+                .shadow(12.dp)
+                .border(2.dp, Color(0xFF0D3B66))
+        ) {
             drawClassicLudoBoard()
 
-            // Color-coded movement trail centered in cells
             val cellPx = size.width / 15f
             val now = System.currentTimeMillis()
             trailPoints.forEach { tp ->
@@ -773,37 +1010,100 @@ private fun ClassicLudoBoard(
             )
         }
 
+        val winner = state.winner
+        if (winner != null) {
+            val crownAlignment = when (winner) {
+                PlayerColor.RED -> Alignment.TopStart
+                PlayerColor.GREEN -> Alignment.TopEnd
+                PlayerColor.BLUE -> Alignment.BottomStart
+                PlayerColor.YELLOW -> Alignment.BottomEnd
+            }
+            Box(
+                modifier = Modifier
+                    .align(crownAlignment)
+                    .size(cellSize * 6f)
+                    .zIndex(15f),
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.size(cellSize * 3.8f)) {
+                    drawWinnerCrownBadge()
+                }
+                Text(
+                    text = "1",
+                    color = Color(0xFF1E293B),
+                    fontWeight = FontWeight.Black,
+                    fontSize = 22.sp,
+                    modifier = Modifier.offset(y = 6.dp)
+                )
+            }
+        }
+
         state.players.forEachIndexed { playerIndex, player ->
             val positions = state.tokenPositions.getOrNull(playerIndex) ?: List(4) { -1 }
             val tokenColor = playerBoardColor(player)
             positions.forEachIndexed { tokenIndex, storedProgress ->
                 val isThisTokenAnimating = playerIndex == animPlayerIdx && tokenIndex == animTokenIdx
-                val progress = if (isThisTokenAnimating) animProgress else storedProgress
+                val isThisTokenReturning = playerIndex == returnPlayerIdx && tokenIndex == returnTokenIdx
+                val progress = when {
+                    isThisTokenAnimating -> animProgress
+                    isThisTokenReturning -> returnProgress
+                    else -> storedProgress
+                }
                 val hopY = if (isThisTokenAnimating) animHopOffset.dp else 0.dp
 
                 val coordinate = tokenGridCoord(player, progress, tokenIndex)
                 val selectable = !isAnyAnimating && state.winner == null && playerIndex == state.currentPlayerIndex && tokenIndex in legalMoves
                 val isFinishedToken = progress >= LudoRules.FINISHED_POSITION
-                val stackShift = if (progress >= 0 && !isFinishedToken && !isThisTokenAnimating) (tokenIndex * 1.4f).dp else 0.dp
-                val scale = when {
-                    isFinishedToken -> 0.72f
-                    selectable -> pulseScale
-                    isThisTokenAnimating -> 1.15f
+
+                val occupants = if (progress in 0 until LudoRules.FINISHED_POSITION) {
+                    cellOccupants[coordinate.first.toInt() to coordinate.second.toInt()].orEmpty()
+                } else emptyList()
+                val slotIndex = occupants.indexOf(playerIndex to tokenIndex).coerceAtLeast(0)
+                val occupantCount = occupants.size
+
+                val sideOffsetX = if (occupantCount > 1) {
+                    val spread = cellSize * 0.24f
+                    if (slotIndex % 2 == 0) -spread else spread
+                } else 0.dp
+
+                val sideOffsetY = if (occupantCount > 2) {
+                    val vSpread = cellSize * 0.14f
+                    if (slotIndex < 2) -vSpread else vSpread
+                } else 0.dp
+
+                val crowdScale = when {
+                    occupantCount >= 3 -> 0.74f
+                    occupantCount == 2 -> 0.82f
                     else -> 1.0f
                 }
-                val pinWidth = cellSize * 1.12f * scale
-                val pinHeight = cellSize * 1.48f * scale
 
-                // Exact tip-to-cell-center alignment: tip in drawPinToken is at y = pinHeight * 0.94f
+                val scale = when {
+                    isFinishedToken -> 0.70f
+                    selectable -> pulseScale * crowdScale
+                    isThisTokenAnimating -> 1.14f
+                    isThisTokenReturning -> 0.95f
+                    else -> 1.0f * crowdScale
+                }
+
+                val pinWidth = cellSize * 1.04f * scale
+                val pinHeight = cellSize * 1.36f * scale
+
+                val verticalCenterNudge = if (progress < 0) cellSize * 0.16f else cellSize * 0.08f
                 val cellCenterX = cellSize * (coordinate.first + 0.5f)
-                val cellCenterY = cellSize * (coordinate.second + 0.5f)
+                val cellCenterY = cellSize * (coordinate.second + 0.5f) + verticalCenterNudge
 
                 Box(
                     modifier = Modifier
-                        .zIndex(if (isThisTokenAnimating) 5f else if (selectable) 3f else 1f)
+                        .zIndex(
+                            when {
+                                isThisTokenAnimating || isThisTokenReturning -> 8f
+                                selectable -> 5f
+                                else -> 2f + slotIndex * 0.1f
+                            }
+                        )
                         .offset(
-                            x = cellCenterX - (pinWidth / 2f) + stackShift,
-                            y = cellCenterY - (pinHeight * 0.94f) + stackShift - hopY,
+                            x = cellCenterX - (pinWidth / 2f) + sideOffsetX,
+                            y = cellCenterY - (pinHeight * 0.94f) + sideOffsetY - hopY,
                         )
                         .size(width = pinWidth, height = pinHeight)
                         .clickable(
@@ -831,39 +1131,61 @@ private fun ClassicLudoBoard(
     }
 }
 
+private fun DrawScope.drawWinnerCrownBadge() {
+    val w = size.width
+    val h = size.height
+    val crownPath = Path().apply {
+        moveTo(w * 0.16f, h * 0.76f)
+        lineTo(w * 0.10f, h * 0.34f)
+        lineTo(w * 0.32f, h * 0.52f)
+        lineTo(w * 0.50f, h * 0.22f)
+        lineTo(w * 0.68f, h * 0.52f)
+        lineTo(w * 0.90f, h * 0.34f)
+        lineTo(w * 0.84f, h * 0.76f)
+        close()
+    }
+    drawPath(
+        crownPath,
+        Brush.verticalGradient(listOf(Color(0xFFFFF066), Color(0xFFD97706)))
+    )
+    drawPath(crownPath, Color(0xFF78350F), style = Stroke(width = 4f))
+    drawCircle(Color(0xFFFFF066), w * 0.045f, Offset(w * 0.10f, h * 0.32f))
+    drawCircle(Color(0xFFFFF066), w * 0.055f, Offset(w * 0.50f, h * 0.20f))
+    drawCircle(Color(0xFFFFF066), w * 0.045f, Offset(w * 0.90f, h * 0.32f))
+}
+
 private fun DrawScope.drawPinToken(color: Color, highlighted: Boolean, ringRotation: Float = 0f) {
     val w = size.width
     val h = size.height
     val cx = w / 2f
-    val headRadius = w * 0.44f
+    val headRadius = w * 0.43f
     val headCy = headRadius + h * 0.04f
     val tipY = h * 0.94f
 
     drawOval(
-        color = Color.Black.copy(alpha = 0.38f),
-        topLeft = Offset(cx - headRadius * 0.72f, tipY - h * 0.09f),
-        size = Size(headRadius * 1.44f, h * 0.14f)
+        color = Color.Black.copy(alpha = 0.36f),
+        topLeft = Offset(cx - headRadius * 0.70f, tipY - h * 0.08f),
+        size = Size(headRadius * 1.40f, h * 0.13f)
     )
 
-    // Rotating dashed chakri ring centered right at the token tip (cell center)
     if (highlighted) {
-        rotate(degrees = ringRotation, pivot = Offset(cx, tipY)) {
+        rotate(degrees = ringRotation, pivot = Offset(cx, tipY - h * 0.03f)) {
             drawCircle(
                 color = Color(0xFF111827),
-                radius = headRadius * 1.15f,
-                center = Offset(cx, tipY),
+                radius = headRadius * 0.98f,
+                center = Offset(cx, tipY - h * 0.03f),
                 style = Stroke(
-                    width = w * 0.085f,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 0f)
+                    width = w * 0.075f,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(9f, 7f), 0f)
                 )
             )
             drawCircle(
                 color = Color(0xFFFFEA00),
-                radius = headRadius * 1.15f,
-                center = Offset(cx, tipY),
+                radius = headRadius * 0.98f,
+                center = Offset(cx, tipY - h * 0.03f),
                 style = Stroke(
-                    width = w * 0.05f,
-                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f), 9f)
+                    width = w * 0.045f,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(9f, 7f), 8f)
                 )
             )
         }
@@ -901,6 +1223,38 @@ private fun DrawScope.drawPinToken(color: Color, highlighted: Boolean, ringRotat
         color = Color.White.copy(alpha = 0.62f),
         radius = headRadius * 0.20f,
         center = Offset(cx - headRadius * 0.24f, headCy - headRadius * 0.24f)
+    )
+}
+
+private fun DrawScope.drawCenteredPinIcon(color: Color) {
+    val w = size.width
+    val h = size.height
+    val cx = w * 0.5f
+    val headR = w * 0.36f
+    val headCy = h * 0.38f
+    val tipY = h * 0.92f
+
+    val pinPath = Path().apply {
+        moveTo(cx, tipY)
+        cubicTo(
+            cx - headR * 1.18f, headCy + headR * 0.82f,
+            cx - headR * 1.06f, headCy - headR * 0.20f,
+            cx, headCy - headR
+        )
+        cubicTo(
+            cx + headR * 1.06f, headCy - headR * 0.20f,
+            cx + headR * 1.18f, headCy + headR * 0.82f,
+            cx, tipY
+        )
+        close()
+    }
+    drawPath(pinPath, Color(0xFFF8FAFC))
+    drawPath(pinPath, Color(0xFF1E293B), style = Stroke(width = w * 0.055f))
+    drawCircle(color = color, radius = headR * 0.65f, center = Offset(cx, headCy))
+    drawCircle(
+        color = Color.White.copy(alpha = 0.62f),
+        radius = headR * 0.20f,
+        center = Offset(cx - headR * 0.24f, headCy - headR * 0.24f)
     )
 }
 
@@ -1075,8 +1429,8 @@ private fun MiniPinBadge(color: Color) {
             .background(Brush.verticalGradient(listOf(Color(0xFF38BDF8), Color(0xFF1D4ED8)))),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.size(30.dp)) {
-            drawPinToken(color = color, highlighted = false)
+        Canvas(modifier = Modifier.size(width = 28.dp, height = 38.dp)) {
+            drawCenteredPinIcon(color = color)
         }
     }
 }
